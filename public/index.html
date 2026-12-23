@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FolioWorth · How much is your portfolio worth?</title>
+    <meta
+      name="description"
+      content="Paste a portfolio URL and get a playful price for the site. Free, no sign-in."
+    />
+    <meta property="og:title" content="FolioWorth · How much is your portfolio worth?" />
+    <meta
+      property="og:description"
+      content="Paste a portfolio URL and get a playful price for the site."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,560;9..144,700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="sheet">
+      <header class="mast">
+        <p class="mark">FolioWorth</p>
+        <p class="note">Playful prices for personal sites</p>
+      </header>
+
+      <section class="hero">
+        <h1>How much is your portfolio worth?</h1>
+        <p class="lede">
+          Paste a live portfolio URL. FolioWorth reads the public page and puts a
+          price on the work, the writing, and the craft.
+        </p>
+
+        <form id="score-form" class="lookup">
+          <label class="sr-only" for="url">Portfolio URL</label>
+          <input
+            id="url"
+            name="url"
+            type="text"
+            inputmode="url"
+            autocomplete="url"
+            placeholder="brittanychiang.com"
+            required
+          />
+          <button type="submit">Appraise</button>
+        </form>
+
+        <p class="examples">
+          Try
+          <button type="button" data-url="https://brittanychiang.com">Brittany Chiang</button>
+          <button type="button" data-url="https://leerob.com">Lee Robinson</button>
+          <button type="button" data-url="https://rauno.me">Rauno</button>
+        </p>
+        <p id="status" class="status" hidden></p>
+      </section>
+
+      <section id="result" class="result" hidden>
+        <article class="ticket">
+          <div class="ticket-top">
+            <p id="result-host" class="host"></p>
+            <p id="result-tier" class="tier"></p>
+          </div>
+          <p class="worth-label">Estimated worth</p>
+          <p id="result-worth" class="worth"></p>
+          <p id="result-compare" class="compare"></p>
+          <ul id="result-breakdown" class="breakdown"></ul>
+          <div class="ticket-actions">
+            <button type="button" id="share-btn">Share this price</button>
+            <button type="button" id="copy-btn">Copy link</button>
+          </div>
+        </article>
+        <p class="fineprint">
+          This is silly math on public page signals. Nobody will buy your site
+          for this number.
+        </p>
+      </section>
+    </main>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "folioworth",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler pages dev public --compatibility-date=2026-12-23",
+    "deploy": "wrangler pages deploy public --project-name folioworth"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}
