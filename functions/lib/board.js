@@ -10,18 +10,20 @@ const SNAPSHOT_KEY = "board:snapshot:v2";
 const META_KEY = "board:meta:v2";
 const LEGACY_KEY = "board:v1";
 const SNAPSHOT_TTL_MS = 8000;
-const SNAPSHOT_KV_TTL_S = 60;
+const KV_GET_CACHE_TTL_S = 30; // Minimum Cloudflare KV allows; avoids 60s default staleness.
+const SNAPSHOT_KV_TTL_S = 120;
 const SEED_TIMEOUT_MS = 6500;
 const MAX_LIST_PAGES = 50;
 
-// Per-isolate caches. Authoritative data lives under one KV key per host so
-// concurrent scores never overwrite each other's entries.
-let boardCache = { at: 0, rows: null };
+// Per-isolate cache. Durable truth is one KV entry key per host plus a
+// versioned snapshot. Snapshot version = max(row.updatedAt), and is strictly
+// monotonic so a cached stale list() can never roll the board backwards.
+let boardCache = { at: 0, version: 0, rows: null };
 let memoryRows = new Map();
 let seedPromise = null;
 
 export function resetBoardState() {
-  boardCache = { at: 0, rows: null };
+  boardCache = { at: 0, version: 0, rows: null };
   memoryRows = new Map();
   seedPromise = null;
 }
@@ -57,6 +59,22 @@ function dedupeRows(rows) {
   return [...byHost.values()];
 }
 
+function versionOf(rows) {
+  let max = 0;
+  for (const row of rows || []) {
+    if (row?.updatedAt > max) max = row.updatedAt;
+  }
+  return max;
+}
+
+function parseSnapshot(raw) {
+  if (!raw || !Array.isArray(raw.rows)) return null;
+  const rows = dedupeRows(raw.rows);
+  const version = Math.max(Number(raw.version) || 0, versionOf(rows));
+  const computedAt = Number(raw.computedAt ?? raw.updatedAt) || 0;
+  return { version, computedAt, rows };
+}
+
 function entryKey(host) {
   return ENTRY_PREFIX + encodeURIComponent(host);
 }
@@ -86,7 +104,7 @@ async function withTimeout(promise, ms, message) {
 }
 
 async function kvGetJson(kv, key) {
-  const raw = await kv.get(key);
+  const raw = await kv.get(key, { cacheTtl: KV_GET_CACHE_TTL_S });
   if (!raw) return null;
   try {
     return typeof raw === "string" ? JSON.parse(raw) : raw;
@@ -127,18 +145,21 @@ async function listAllEntryRows(kv) {
 }
 
 async function saveSnapshot(kv, rows) {
-  boardCache = { at: Date.now(), rows };
+  const clean = dedupeRows(rows);
+  const version = versionOf(clean);
+  const at = Date.now();
+  boardCache = { at, version, rows: clean };
   try {
-    await kv.put(SNAPSHOT_KEY, JSON.stringify({ updatedAt: boardCache.at, rows }), {
+    await kv.put(SNAPSHOT_KEY, JSON.stringify({ version, computedAt: at, rows: clean }), {
       expirationTtl: SNAPSHOT_KV_TTL_S,
     });
-  } catch {
-    // Snapshot is only a read accelerator; entries are already persisted.
+  } catch (error) {
+    console.warn("Board snapshot write failed:", error?.message || error);
   }
 }
 
 export async function readBoard(env) {
-  if (Date.now() - boardCache.at < SNAPSHOT_TTL_MS && boardCache.rows) {
+  if (boardCache.rows && Date.now() - boardCache.at < SNAPSHOT_TTL_MS) {
     return boardCache.rows.map((row) => ({ ...row }));
   }
 
@@ -146,17 +167,44 @@ export async function readBoard(env) {
   if (!kv) return dedupeRows([...memoryRows.values()]);
 
   try {
-    const snap = await kvGetJson(kv, SNAPSHOT_KEY);
-    if (snap && Array.isArray(snap.rows) && Date.now() - Number(snap.updatedAt) < SNAPSHOT_TTL_MS) {
-      const rows = dedupeRows(snap.rows);
-      boardCache = { at: Date.now(), rows };
+    const snap = parseSnapshot(await kvGetJson(kv, SNAPSHOT_KEY));
+    const cached = boardCache.rows ? { version: boardCache.version, computedAt: boardCache.at, rows: boardCache.rows } : null;
+    let best = cached;
+    if (snap && (!best || snap.version > best.version || (snap.version === best.version && snap.rows.length >= best.rows.length))) {
+      best = snap;
+    }
+
+    if (best && Date.now() - best.computedAt < SNAPSHOT_TTL_MS) {
+      boardCache = { at: best.computedAt, version: best.version, rows: best.rows };
+      return best.rows.map((row) => ({ ...row }));
+    }
+
+    // Snapshot aged out: reconcile from authoritative per-host entry keys.
+    const listed = await listAllEntryRows(kv);
+    const listedVersion = versionOf(listed);
+
+    // Re-read snapshot AFTER list() so concurrent writes made during the list
+    // are not overwritten by an older in-flight list response.
+    const afterSnap = parseSnapshot(await kvGetJson(kv, SNAPSHOT_KEY));
+    const knownVersion = Math.max(best?.version || 0, afterSnap?.version || 0, boardCache.version || 0);
+
+    if (listedVersion >= knownVersion) {
+      const rows = dedupeRows([...(afterSnap?.rows || []), ...listed]);
+      await saveSnapshot(kv, rows);
       return rows.map((row) => ({ ...row }));
     }
 
-    const rows = await listAllEntryRows(kv);
-    await saveSnapshot(kv, rows);
-    return rows.map((row) => ({ ...row }));
-  } catch {
+    // list() was served from an older PoP cache: keep the newer known state and
+    // do NOT persist the stale list over a newer snapshot.
+    const fallback = afterSnap && afterSnap.version >= (best?.version || 0) ? afterSnap : best;
+    if (fallback?.rows) {
+      boardCache = { at: Date.now(), version: fallback.version, rows: fallback.rows };
+      return fallback.rows.map((row) => ({ ...row }));
+    }
+    await saveSnapshot(kv, listed);
+    return listed.map((row) => ({ ...row }));
+  } catch (error) {
+    console.warn("Board read failed:", error?.message || error);
     return boardCache.rows ? boardCache.rows.map((row) => ({ ...row })) : [];
   }
 }
@@ -166,39 +214,46 @@ export async function writeBoardRow(env, row) {
 }
 
 export async function writeBoardRows(env, rows) {
-  const now = Date.now();
-  const incoming = [];
+  const incomingValid = [];
   for (const raw of rows || []) {
     if (raw?.successful === false) continue;
-    const row = normalizeRow({ ...raw, updatedAt: now });
-    if (row) incoming.push(row);
+    const probe = normalizeRow(raw);
+    if (probe) incomingValid.push(probe);
   }
-  if (!incoming.length) return rankBoard(await readBoard(env));
+  if (!incomingValid.length) return rankBoard(await readBoard(env));
 
   const kv = env?.FOLIOWORTH;
+  const now = Math.max(Date.now(), (boardCache.version || 0) + 1);
+  const incoming = incomingValid.map((r) => ({ ...r, updatedAt: now }));
+
   if (!kv) {
     for (const row of incoming) memoryRows.set(row.host, row);
     return rankBoard(dedupeRows([...memoryRows.values()]));
   }
 
-  // Atomic per-host upserts: two people scoring at once cannot drop entries.
+  // Atomic per-host upserts: two people scoring at once never drop each other's rows.
   const results = await Promise.allSettled(incoming.map((row) => putEntry(kv, row)));
+  results.forEach((r, i) => {
+    if (r.status === "rejected") console.warn(`Board entry write failed for ${incoming[i].host}:`, r.reason?.message || r.reason);
+  });
   const persisted = incoming.filter((_, i) => results[i].status === "fulfilled");
-
-  try {
-    // Merge into the latest known snapshot so readers (including this user)
-    // see the new score immediately without listing every entry on each score.
-    let base = boardCache.rows;
-    if (!base) {
-      const snap = await kvGetJson(kv, SNAPSHOT_KEY);
-      base = Array.isArray(snap?.rows) ? dedupeRows(snap.rows) : await listAllEntryRows(kv);
-    }
-    await saveSnapshot(kv, dedupeRows([...base, ...persisted]));
-  } catch {
+  if (!persisted.length) {
     boardCache.at = 0;
+    return rankBoard(await readBoard(env));
   }
 
-  return rankBoard(dedupeRows([...boardCache.rows || [], ...persisted]));
+  try {
+    let base = boardCache.rows;
+    if (!base) {
+      const snap = parseSnapshot(await kvGetJson(kv, SNAPSHOT_KEY));
+      base = snap?.rows || (await listAllEntryRows(kv).catch(() => []));
+    }
+    await saveSnapshot(kv, [...base, ...persisted]);
+  } catch (error) {
+    boardCache = { at: Date.now(), version: now, rows: dedupeRows(persisted) };
+  }
+
+  return rankBoard(boardCache.rows || persisted);
 }
 
 function appraiseWithTimeout(appraiseUrl, url, env, ms) {
@@ -208,21 +263,17 @@ function appraiseWithTimeout(appraiseUrl, url, env, ms) {
 async function runSeed(env, appraiseUrl) {
   const kv = env?.FOLIOWORTH;
 
-  // One-time migration from the old single-blob board if it exists.
   if (kv) {
     try {
       const legacy = await kvGetJson(kv, LEGACY_KEY);
       const legacyRows = Array.isArray(legacy) ? legacy : legacy && typeof legacy === "object" ? Object.values(legacy) : [];
-      if (legacyRows.length) {
-        const clean = legacyRows.map(normalizeRow).filter(Boolean);
-        await Promise.allSettled(clean.map((row) => putEntry(kv, row)));
-      }
+      const clean = legacyRows.map(normalizeRow).filter(Boolean);
+      if (clean.length) await Promise.allSettled(clean.map((row) => putEntry(kv, row)));
     } catch {
       // Legacy migration is best-effort.
     }
   }
 
-  // Only score featured portfolios that do not already have an entry.
   const targets = FEATURED.map((url) => {
     const host = new URL(url).hostname.replace(/^www\./, "");
     return { url, host };
@@ -230,15 +281,15 @@ async function runSeed(env, appraiseUrl) {
 
   let missing = targets;
   if (kv) {
-    const existing = await Promise.all(targets.map((t) => kv.get(entryKey(t.host)).then(Boolean).catch(() => true)));
+    const existing = await Promise.all(
+      targets.map((t) => kv.get(entryKey(t.host), { cacheTtl: KV_GET_CACHE_TTL_S }).then(Boolean).catch(() => true)),
+    );
     missing = targets.filter((_, i) => !existing[i]);
   } else {
     missing = targets.filter((t) => !memoryRows.has(t.host));
   }
 
-  const settled = await Promise.allSettled(
-    missing.map(({ url }) => appraiseWithTimeout(appraiseUrl, url, env, 8000)),
-  );
+  const settled = await Promise.allSettled(missing.map(({ url }) => appraiseWithTimeout(appraiseUrl, url, env, 8000)));
   const scored = [];
   for (const result of settled) {
     if (result.status === "fulfilled" && result.value && result.value.successful !== false) {
@@ -251,7 +302,7 @@ async function runSeed(env, appraiseUrl) {
     try {
       await kv.put(META_KEY, JSON.stringify({ seededAt: Date.now(), version: 2 }));
     } catch {
-      // Flag is an optimization; entry checks above also prevent duplicates.
+      // Entry existence checks above still prevent duplicate seeds.
     }
   }
   boardCache.at = 0;
@@ -261,7 +312,7 @@ export async function ensureFeatured(env, appraiseUrl, { timeoutMs = SEED_TIMEOU
   const kv = env?.FOLIOWORTH;
   if (kv) {
     try {
-      if (await kv.get(META_KEY)) return;
+      if (await kv.get(META_KEY, { cacheTtl: KV_GET_CACHE_TTL_S })) return;
     } catch {
       // Fall through and seed best-effort.
     }

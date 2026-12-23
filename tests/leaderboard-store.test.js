@@ -221,6 +221,63 @@ test("/api/leaderboard supports limit and offset and returns total", async () =>
   assert.equal(body.empty, false);
 });
 
+test("stale cached list() never regresses a newer snapshot or loses recent writes", async () => {
+  resetBoardState();
+  const kv = createFakeKv({ latencyMs: 0 });
+  const env = { FOLIOWORTH: kv };
+
+  await writeBoardRow(env, sampleRow("a.com", 10000));
+  await writeBoardRow(env, sampleRow("b.com", 20000));
+  resetBoardState();
+  kv.store.delete("board:snapshot:v2");
+  const full = await readBoard(env);
+  assert.equal(full.length, 2);
+
+  // Simulate PoP-cached list() stuck on only the first host key from an earlier read.
+  const realList = kv.list.bind(kv);
+  kv.list = async (opts) => {
+    const res = await realList(opts);
+    if (!opts?.cursor) return { keys: res.keys.filter((k) => k.name.includes("a.com")), list_complete: true };
+    return { ...res, list_complete: true };
+  };
+
+  // Expire snapshot freshness in KV and memory, then read.
+  resetBoardState();
+  const snapRaw = JSON.parse(kv.store.get("board:snapshot:v2").value);
+  snapRaw.computedAt = Date.now() - 60000;
+  kv.store.set("board:snapshot:v2", { value: JSON.stringify(snapRaw), metadata: null });
+
+  const afterStaleList = await readBoard(env);
+  assert.equal(afterStaleList.length, 2, "stale list() regressed board to fewer rows");
+
+  // Concurrent write during a slow list() must also survive.
+  resetBoardState();
+  kv.store.set("board:snapshot:v2", { value: JSON.stringify({ ...JSON.parse(kv.store.get("board:snapshot:v2").value), computedAt: Date.now() - 60000 }), metadata: null });
+  const originalList = realList;
+  kv.list = async (opts) => {
+    const res = await originalList(opts);
+    if (!opts?.cursor) {
+      await writeBoardRow(env, sampleRow("c.com", 90000));
+      // Return a stale list missing c.com and an older snapshot
+      return { keys: res.keys.filter((k) => !k.name.includes("c.com")), list_complete: true };
+    }
+    return { ...res, list_complete: true };
+  };
+  // Simulate PoP returning cached older snapshot on first read, fresh snapshot after list:
+  let getCount = 0;
+  const realGet = kv.get.bind(kv);
+  kv.get = async (key, opts) => {
+    if (key === "board:snapshot:v2") {
+      getCount += 1;
+      if (getCount === 1) return JSON.stringify(snapRaw);
+      if (getCount === 2) return null; // bypass edge cache to central store (post-write)
+    }
+    return realGet(key, opts);
+  };
+  const withConcurrent = await readBoard(env);
+  assert.ok(withConcurrent.some((r) => r.host === "c.com" && r.worth === 90000), "concurrent write lost after list race");
+});
+
 test("in-memory fallback works when KV is not bound", async () => {
   resetBoardState();
   await writeBoardRow({}, sampleRow("mem.com", 15000));
