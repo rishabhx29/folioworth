@@ -1,6 +1,6 @@
 # FolioWorth
 
-Paste a portfolio URL and get a playful price for the site.
+Paste a portfolio URL and get a playful price, awards, and a place on the board.
 
 Live: [https://folioworth.pages.dev](https://folioworth.pages.dev)
 
@@ -11,8 +11,6 @@ npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:8788`.
-
 ## Cloudflare Pages
 
 - Project name: `folioworth`
@@ -22,4 +20,8 @@ Open `http://127.0.0.1:8788`.
 - Build output directory: `public`
 - Root directory: `/`
 
-Pages Functions in `functions/` are deployed with the project. No environment variables are required.
+## KV
+
+Create a KV namespace and bind it to the Pages project as `FOLIOWORTH`. That stores the 24-hour score cache and the leaderboard. Without the binding, scores still work and the board stays in memory for that isolate.
+
+Pages Functions live in `functions/`. No environment variables are required.
