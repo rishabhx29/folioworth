@@ -6,7 +6,7 @@
     <title>FolioWorth · How much is your portfolio worth?</title>
     <meta
       name="description"
-      content="Paste a portfolio URL and get a playful price for the site. Free, no sign-in."
+      content="Paste a portfolio URL and get a playful price, awards, and a place on the board."
     />
     <meta property="og:title" content="FolioWorth · How much is your portfolio worth?" />
     <meta
@@ -17,7 +17,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,560;9..144,700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/styles.css" />
@@ -26,14 +26,14 @@
     <main class="sheet">
       <header class="mast">
         <p class="mark">FolioWorth</p>
-        <p class="note">Playful prices for personal sites</p>
+        <p class="lot">Playful prices for personal sites</p>
       </header>
 
       <section class="hero">
         <h1>How much is your portfolio worth?</h1>
         <p class="lede">
-          Paste a live portfolio URL. FolioWorth reads the public page and puts a
-          price on the work, the writing, and the craft.
+          Paste a live portfolio URL. FolioWorth reads the public page and
+          catalogs a price, awards, and a rank.
         </p>
 
         <form id="score-form" class="lookup">
@@ -59,24 +59,50 @@
         <p id="status" class="status" hidden></p>
       </section>
 
-      <section id="result" class="result" hidden>
-        <article class="ticket">
-          <div class="ticket-top">
-            <p id="result-host" class="host"></p>
-            <p id="result-tier" class="tier"></p>
-          </div>
-          <p class="worth-label">Estimated worth</p>
-          <p id="result-worth" class="worth"></p>
-          <p id="result-compare" class="compare"></p>
-          <ul id="result-breakdown" class="breakdown"></ul>
-          <div class="ticket-actions">
-            <button type="button" id="share-btn">Share this price</button>
-            <button type="button" id="copy-btn">Copy link</button>
-          </div>
-        </article>
+      <section id="result" class="result" hidden></section>
+
+      <section class="battle">
+        <h2>Battle two lots</h2>
+        <form id="battle-form" class="lookup battle-lookup">
+          <label class="sr-only" for="battle-a">First portfolio URL</label>
+          <input id="battle-a" type="text" inputmode="url" placeholder="first portfolio" required />
+          <label class="sr-only" for="battle-b">Second portfolio URL</label>
+          <input id="battle-b" type="text" inputmode="url" placeholder="second portfolio" required />
+          <button type="submit">Compare</button>
+        </form>
+        <p id="battle-status" class="status" hidden></p>
+        <div id="battle-result" hidden></div>
+      </section>
+
+      <section class="board">
+        <h2>Leaderboard</h2>
+        <p class="lede">Top 100 catalogued lots. Ties go in host order.</p>
+        <div id="podium" class="podium"></div>
+        <ol id="board-list" class="board-list"></ol>
+        <p id="board-empty" class="status" hidden>No lots catalogued yet. Appraise a portfolio to open the board.</p>
+      </section>
+
+      <section class="formula">
+        <h2>How the price is set</h2>
+        <p class="lede">
+          The same page always gets the same number. Response time is not part of the price.
+        </p>
+        <dl class="formula-list">
+          <div><dt>Starting value</dt><dd>$4,000</dd></div>
+          <div><dt>Live page</dt><dd>$1,500 if the page loads, else $200</dd></div>
+          <div><dt>HTTPS</dt><dd>$800 if secure, else $100</dd></div>
+          <div><dt>Identity</dt><dd>Title, description, Open Graph, favicon</dd></div>
+          <div><dt>Craft</dt><dd>Viewport, heading, type, images, canonical, language</dd></div>
+          <div><dt>Work shown</dt><dd>$7,000 plus a square-root bonus for links, if work is present</dd></div>
+          <div><dt>Writing</dt><dd>Square root of word count, capped at $14,000</dd></div>
+          <div><dt>Page depth</dt><dd>Square root of HTML size, capped at $8,000</dd></div>
+          <div><dt>Contact trail</dt><dd>GitHub, LinkedIn, email</dd></div>
+          <div><dt>Custom domain</dt><dd>$2,800, else $400</dd></div>
+          <div><dt>Template host</dt><dd>Minus $1,500</dd></div>
+        </dl>
         <p class="fineprint">
-          This is silly math on public page signals. Nobody will buy your site
-          for this number.
+          If no work is shown, the total is multiplied by 0.45. If the page has fewer than 80 words, it is multiplied by 0.75.
+          Playful estimate from public page signals. Not a real appraisal.
         </p>
       </section>
     </main>
