@@ -1,82 +1,82 @@
 import { icon } from "./icons.js";
 import {
+  AWARD_CATALOG,
+  BENCHMARK_NAME,
+  BENCHMARK_WORTH,
   FINISHES,
-  isFinish,
-  money,
-  escapeHtml,
-  safeHttpUrl,
-  tierInfo,
-  renderCard,
-  renderBreakdown,
-  renderAwards,
-  shareTextFor,
-  battleShareText,
-  shareUrlFor,
   avatarHtml,
+  escapeHtml,
+  money,
+  normalizeFinish,
+  paintEngravings,
+  percentOfBenchmark,
+  renderBadges,
+  renderBreakdown,
+  renderTag,
+  safeHttpUrl,
+  shareTextFor,
+  shareUrlFor,
+  battleShareText,
+  tierInfo,
 } from "./card.js";
-import { renderCardCanvas, renderBattleCanvas, downloadCanvas, copyCanvas } from "./export-card.js";
-
-const BENCHMARK_WORTH = 41925;
-const FEATURED_ORDER = [
-  "https://brittanychiang.com",
-  "https://leerob.com",
-  "https://rauno.me",
-  "https://paco.me",
-];
+import {
+  copyCanvas,
+  downloadCanvas,
+  renderBattleCanvas,
+  renderCardCanvas,
+} from "./export-card.js";
 
 const reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 const finePointerQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
-
-const $ = (sel, root = document) => root.querySelector(sel);
-const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const SITE_ORIGIN = "https://folioworth.pages.dev";
+const DEFAULT_SAMPLES = [
+  { host: "brittanychiang.com", url: "https://brittanychiang.com", worth: 41925, tier: "Studio", compare: { percent: 100 } },
+];
 
 const els = {
-  scoreForm: $("#score-form"),
-  urlInput: $("#url"),
-  scoreSubmit: $("#score-submit"),
-  battleForm: $("#battle-form"),
-  battleA: $("#battle-a"),
-  battleB: $("#battle-b"),
-  battleSubmit: $(".battle-submit-btn"),
-  modeSwitch: $(".mode-switch"),
-  soloPanel: $("#solo-panel"),
-  battlePanel: $("#battle-panel"),
-  lookupStatus: $("#lookup-status"),
-  resultSection: $("#result-section"),
-  resultContent: $("#result-content"),
-  heroMount: $("#hero-card-mount"),
-  heroStage: $(".hero-stage"),
-  heroTilt: $("#hero-card-tilt"),
-  finishLabel: $("#finish-label"),
-  samplePrev: $("#sample-prev"),
-  sampleNext: $("#sample-next"),
-  sampleCount: $("#sample-count"),
-  podium: $("#podium"),
-  boardList: $("#board-list"),
-  boardStatus: $("#board-status"),
-  boardMore: $("#board-more"),
-  themeToggle: $("#theme-toggle"),
-  fxCanvas: $("#fx-canvas"),
-  toastStack: $("#toast-stack"),
+  themeToggle: document.getElementById("theme-toggle"),
+  headerCompare: document.getElementById("header-compare"),
+  navRandom: document.getElementById("nav-random"),
+  heroMount: document.getElementById("hero-card-mount"),
+  heroStage: document.querySelector(".hero-stage"),
+  finishLabel: document.getElementById("finish-label"),
+  samplePrev: document.getElementById("sample-prev"),
+  sampleNext: document.getElementById("sample-next"),
+  sampleCount: document.getElementById("sample-count"),
+  modeSwitch: document.querySelector(".mode-switch"),
+  modeTabs: Array.from(document.querySelectorAll("[data-mode-btn]")),
+  soloForm: document.getElementById("solo-panel"),
+  battleForm: document.getElementById("battle-panel"),
+  urlInput: document.getElementById("url"),
+  scoreSubmit: document.getElementById("score-submit"),
+  battleA: document.getElementById("battle-a"),
+  battleB: document.getElementById("battle-b"),
+  battleSubmit: document.getElementById("battle-submit"),
+  lookupStatus: document.getElementById("lookup-status"),
+  resultSection: document.getElementById("result-section"),
+  resultContent: document.getElementById("result-content"),
+  boardTotal: document.getElementById("board-total"),
+  boardRandom: document.getElementById("board-random"),
+  boardRefresh: document.getElementById("board-refresh"),
+  podium: document.getElementById("podium"),
+  boardList: document.getElementById("board-list"),
+  boardStatus: document.getElementById("board-status"),
+  boardMore: document.getElementById("board-more"),
+  closingTitle: document.getElementById("closing-title"),
+  closingSub: document.getElementById("closing-sub"),
+  ctaSolo: document.getElementById("cta-solo"),
+  ctaChallenge: document.getElementById("cta-challenge"),
+  toastStack: document.getElementById("toast-stack"),
+  fxCanvas: document.getElementById("fx-canvas"),
 };
 
 const state = {
   mode: "solo",
-  theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light",
-  finish: isFinish(localStorage.getItem("fw-finish")) ? localStorage.getItem("fw-finish") : (isFinish(document.documentElement.dataset.finish) ? document.documentElement.dataset.finish : "link"),
-  samples: [
-    {
-      host: "brittanychiang.com",
-      url: "https://brittanychiang.com",
-      worth: BENCHMARK_WORTH,
-      tier: "Studio",
-      rank: null,
-      compare: { name: "Brittany Chiang", percent: 100 },
-    },
-  ],
+  finish: "cadmium",
+  samples: [...DEFAULT_SAMPLES],
   sampleIndex: 0,
-  samplesPaused: false,
   sampleTimer: null,
+  samplesPaused: false,
   boardRows: [],
   boardTotal: 0,
   boardExpanded: false,
@@ -85,1083 +85,1122 @@ const state = {
   latestBattle: null,
   controller: null,
   requestSeq: 0,
-  scanTimer: null,
   busy: false,
 };
 
-function percentOf(worth) {
-  return Math.max(0.1, Math.round((Number(worth) / BENCHMARK_WORTH) * 1000) / 10);
-}
-
-function xLogoSvg() {
-  return `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>`;
-}
-
 /* ---------------- Toasts ---------------- */
 
-function showToast(message, type = "info") {
+function showToast(message) {
+  if (!els.toastStack) return;
   const toast = document.createElement("div");
-  toast.className = `toast${type === "error" ? " is-error" : ""}`;
-  toast.setAttribute("role", "status");
-  toast.innerHTML = `${icon(type === "error" ? "alert" : type === "success" ? "check" : "sparkles")}<span>${escapeHtml(message)}</span>`;
+  toast.className = "toast";
+  toast.textContent = message;
   els.toastStack.appendChild(toast);
-
-  while (els.toastStack.children.length > 3) {
-    els.toastStack.firstElementChild.remove();
-  }
-
-  let timer;
-  const start = () => {
-    clearTimeout(timer);
-    timer = setTimeout(dismiss, 3200);
-  };
-  function dismiss() {
-    clearTimeout(timer);
-    toast.classList.add("is-leaving");
-    setTimeout(() => toast.remove(), 280);
-  }
-  toast.addEventListener("pointerenter", () => clearTimeout(timer));
-  toast.addEventListener("pointerleave", start);
-  start();
+  while (els.toastStack.children.length > 3) els.toastStack.firstElementChild.remove();
+  requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.add("is-in")));
+  setTimeout(() => {
+    toast.classList.remove("is-in");
+    setTimeout(() => toast.remove(), 260);
+  }, 2800);
 }
 
-/* ---------------- Theme & finish ---------------- */
+/* ---------------- Theme & finishes ---------------- */
 
 function applyTheme(theme) {
-  state.theme = theme === "dark" ? "dark" : "light";
-  document.documentElement.dataset.theme = state.theme;
+  const next = theme === "dark" ? "dark" : "light";
+  const style = document.createElement("style");
+  style.textContent = "*,*::before,*::after{transition:none !important}";
+  document.head.appendChild(style);
+  if (next === "dark") document.documentElement.dataset.theme = "dark";
+  else delete document.documentElement.dataset.theme;
+  requestAnimationFrame(() => requestAnimationFrame(() => style.remove()));
+  els.themeToggle?.setAttribute("aria-label", next === "dark" ? "Switch to light theme" : "Switch to dark theme");
   try {
-    localStorage.setItem("fw-theme", state.theme);
+    localStorage.setItem("fw-theme", next);
   } catch {}
-  const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) metaTheme.setAttribute("content", state.theme === "dark" ? "#080C1A" : "#F5F7FF");
-  els.themeToggle.setAttribute("aria-label", state.theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
 }
 
-function finishDotsHtml() {
-  return FINISHES.map(
-    (f) => `<button type="button" class="finish-dot${state.finish === f.id ? " is-active" : ""}" data-finish="${f.id}" aria-label="${f.name} finish" aria-pressed="${state.finish === f.id}" title="${f.name}"></button>`
-  ).join("");
+function applyFinishClass(card, finishId) {
+  for (const f of FINISHES) card.classList.remove(`finish-${f.id}`);
+  card.classList.add(`finish-${finishId}`);
 }
 
-function syncFinishUI() {
-  const meta = FINISHES.find((f) => f.id === state.finish) || FINISHES[0];
-  if (els.finishLabel) els.finishLabel.textContent = meta.name;
-  $$(".finish-dot[data-finish]").forEach((dot) => {
-    const active = dot.dataset.finish === state.finish;
-    dot.classList.toggle("is-active", active);
-    dot.setAttribute("aria-pressed", String(active));
+function setFinish(id, { persist = true } = {}) {
+  state.finish = normalizeFinish(id);
+  document.querySelectorAll(".tag-card").forEach((card) => {
+    applyFinishClass(card, state.finish);
+    paintEngravings(card, state.finish);
   });
-}
-
-function setFinish(finish) {
-  if (!isFinish(finish)) return;
-  state.finish = finish;
-  try {
-    localStorage.setItem("fw-finish", finish);
-  } catch {}
-  document.documentElement.dataset.finish = finish;
-  syncFinishUI();
-
-  renderHeroSample(false);
-  $$(".fw-card").forEach((card) => {
-    card.classList.remove("finish-link", "finish-ink", "finish-holo", "finish-paper");
-    card.classList.add(`finish-${finish}`);
-  });
-}
-
-function mountFinishDots() {
-  $$("[data-finish-dots]").forEach((wrap) => {
-    wrap.innerHTML = finishDotsHtml();
-  });
-  syncFinishUI();
-}
-
-/* ---------------- Mode switch ---------------- */
-
-function setMode(mode) {
-  state.mode = mode === "battle" ? "battle" : "solo";
-  els.modeSwitch.dataset.mode = state.mode;
-  $$(".mode-tab", els.modeSwitch).forEach((btn) => {
-    const active = btn.dataset.modeBtn === state.mode;
+  document.querySelectorAll("[data-finish]").forEach((btn) => {
+    const active = btn.dataset.finish === state.finish;
     btn.classList.toggle("is-active", active);
-    btn.setAttribute("aria-selected", String(active));
+    btn.setAttribute("aria-pressed", String(active));
   });
-  els.soloPanel.hidden = state.mode !== "solo";
-  els.battlePanel.hidden = state.mode !== "battle";
+  document.querySelectorAll(".material-label").forEach((label) => {
+    label.textContent = FINISHES.find((f) => f.id === state.finish)?.label || "Cadmium";
+  });
+  if (persist) {
+    try {
+      localStorage.setItem("fw-finish", state.finish);
+    } catch {}
+  }
+}
+
+function finishSwatchesHtml() {
+  return `
+    <div class="material-group" role="group" aria-label="Card finish">
+      <span class="material-label">${escapeHtml(FINISHES.find((f) => f.id === state.finish)?.label || "Cadmium")}</span>
+      <span class="finish-dots">
+        ${FINISHES.map((f) => `<button type="button" class="swatch swatch-${f.id}${f.id === state.finish ? " is-active" : ""}" data-finish="${f.id}" aria-label="${f.label} finish" aria-pressed="${f.id === state.finish}"></button>`).join("")}
+      </span>
+    </div>
+  `;
+}
+
+/* ---------------- Modes & lookup status ---------------- */
+
+function setMode(mode, { focus = false } = {}) {
+  state.mode = mode === "battle" ? "battle" : "solo";
+  if (els.modeSwitch) els.modeSwitch.dataset.mode = state.mode;
+  els.modeTabs.forEach((tab) => {
+    const active = tab.dataset.modeBtn === state.mode;
+    tab.classList.toggle("is-active", active);
+    tab.setAttribute("aria-selected", String(active));
+  });
+  if (els.soloForm) els.soloForm.hidden = state.mode !== "solo";
+  if (els.battleForm) els.battleForm.hidden = state.mode !== "battle";
   setLookupStatus("");
+  if (focus) {
+    setTimeout(() => (state.mode === "solo" ? els.urlInput : els.battleA)?.focus(), 120);
+  }
 }
 
 function setLookupStatus(message, isError = false) {
+  if (!els.lookupStatus) return;
   els.lookupStatus.textContent = message || "";
-  els.lookupStatus.classList.toggle("error", Boolean(isError));
+  els.lookupStatus.classList.toggle("is-error", Boolean(isError));
 }
 
-/* ---------------- Hero sample carousel ---------------- */
+/* ---------------- Hero samples ---------------- */
+
+function sampleToTagData(sample) {
+  return {
+    url: sample.url || `https://${sample.host}`,
+    host: sample.host,
+    worth: Number(sample.worth) || 0,
+    tier: sample.tier || "Studio",
+    rank: sample.rank || null,
+    compare: sample.compare || { percent: percentOfBenchmark(sample.worth, sample) },
+  };
+}
 
 function renderHeroSample(animate = false) {
-  if (!els.heroMount) return;
-  const samples = state.samples;
-  state.sampleIndex = Math.max(0, Math.min(state.sampleIndex, samples.length - 1));
-  const sample = samples[state.sampleIndex];
-  if (!sample) return;
-  els.heroMount.innerHTML = renderCard(sample, { finish: state.finish, stamp: false });
-  if (animate) {
-    const card = $(".fw-card", els.heroMount);
-    if (card) card.classList.add("card-enter");
+  if (!els.heroMount || !state.samples.length) return;
+  const count = state.samples.length;
+  state.sampleIndex = ((state.sampleIndex % count) + count) % count;
+  const sample = state.samples[state.sampleIndex];
+  const mountCard = (data) => {
+    els.heroMount.innerHTML = renderTag(data, state.finish, { className: "is-hero-tag" });
+    paintEngravings(els.heroMount, state.finish);
+    bindTiltCards(els.heroMount);
+    if (els.sampleCount) els.sampleCount.textContent = `${state.sampleIndex + 1} / ${count}`;
+  };
+  if (animate && !reduceMotionQuery.matches) {
+    els.heroMount.classList.add("is-fading");
+    setTimeout(() => {
+      mountCard(sampleToTagData(sample));
+      requestAnimationFrame(() => els.heroMount.classList.remove("is-fading"));
+    }, 180);
+  } else {
+    mountCard(sampleToTagData(sample));
   }
-  if (els.sampleCount) els.sampleCount.textContent = `${state.sampleIndex + 1} / ${samples.length}`;
-  if (els.samplePrev) els.samplePrev.disabled = samples.length < 2;
-  if (els.sampleNext) els.sampleNext.disabled = samples.length < 2;
 }
 
 function stepSample(delta) {
-  if (state.samples.length < 2) return;
-  state.sampleIndex = (state.sampleIndex + delta + state.samples.length) % state.samples.length;
+  state.sampleIndex += delta;
   renderHeroSample(true);
 }
 
 function startSampleLoop() {
-  clearInterval(state.sampleTimer);
+  if (state.sampleTimer) clearInterval(state.sampleTimer);
   state.sampleTimer = setInterval(() => {
-    if (state.samplesPaused || document.visibilityState !== "visible" || reduceMotionQuery.matches) return;
+    if (state.samplesPaused || document.hidden || reduceMotionQuery.matches || state.samples.length < 2) return;
     stepSample(1);
-  }, 5600);
+  }, 6800);
 }
 
 function updateSamplesFromBoard(rows) {
-  const byHost = new Map(rows.map((r) => [r.host, r]));
-  const picked = [];
-  for (const url of FEATURED_ORDER) {
-    const host = new URL(url).hostname;
-    if (byHost.has(host)) picked.push(byHost.get(host));
-  }
-  for (const row of rows) {
-    if (picked.length >= 8) break;
-    if (!picked.includes(row)) picked.push(row);
-  }
-  if (!picked.length) return;
-
+  if (!Array.isArray(rows) || rows.length < 2) return;
+  const featuredHosts = new Set(["brittanychiang.com", "leerob.com", "rauno.me", "paco.me"]);
+  const featured = rows.filter((r) => featuredHosts.has(r.host));
+  const picks = [...featured, ...rows.filter((r) => !featuredHosts.has(r.host))].slice(0, 5);
+  if (!picks.length) return;
   const currentHost = state.samples[state.sampleIndex]?.host;
-  const mapped = picked.map((row) => ({
+  state.samples = picks.map((row) => ({
     host: row.host,
-    url: row.url,
+    url: row.url || `https://${row.host}`,
     worth: row.worth,
     tier: row.tier,
     rank: row.rank,
-    compare: { name: "Brittany Chiang", percent: percentOf(row.worth) },
   }));
-  state.samples = mapped;
-  const nextIdx = mapped.findIndex((s) => s.host === currentHost);
+  const nextIdx = state.samples.findIndex((s) => s.host === currentHost);
   state.sampleIndex = nextIdx >= 0 ? nextIdx : 0;
   renderHeroSample(false);
 }
 
-/* ---------------- 3D spring tilt ---------------- */
+/* ---------------- Pointer tilt & engravings ---------------- */
 
-function initTilt() {
-  if (!finePointerQuery.matches) return;
+const tiltState = new WeakMap();
 
-  const bodies = new Map();
-  let rafId = 0;
-  let lastTime = 0;
+function bindTiltCards(root = document) {
+  const cards = [];
+  if (root instanceof Element && root.matches("[data-tilt-card]")) cards.push(root);
+  root.querySelectorAll?.("[data-tilt-card]").forEach((el) => cards.push(el));
+  for (const card of cards) {
+    if (card.dataset.tiltBound) continue;
+    card.dataset.tiltBound = "1";
+    tiltState.set(card, { rx: 0, ry: 0, trx: 0, try_: 0, vx: 0, vy: 0, raf: 0 });
 
-  function step(now) {
-    const dt = Math.min(0.032, (now - (lastTime || now)) / 1000 || 0.016);
-    lastTime = now;
-    let active = false;
-
-    for (const [el, b] of bodies) {
-      if (!el.isConnected) {
-        bodies.delete(el);
-        continue;
-      }
-      const k = 210;
-      const c = 22;
-      b.vx += ((b.tx - b.x) * k - b.vx * c) * dt;
-      b.vy += ((b.ty - b.y) * k - b.vy * c) * dt;
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-
-      el.style.setProperty("--rx", `${(-b.y * 9).toFixed(2)}deg`);
-      el.style.setProperty("--ry", `${(b.x * 11).toFixed(2)}deg`);
-      el.style.setProperty("--gx", `${((b.gx + 0.5) * 100).toFixed(1)}%`);
-      el.style.setProperty("--gy", `${((b.gy + 0.5) * 100).toFixed(1)}%`);
-
-      if (Math.abs(b.x - b.tx) > 0.0005 || Math.abs(b.y - b.ty) > 0.0005 || Math.abs(b.vx) > 0.002 || Math.abs(b.vy) > 0.002) {
-        active = true;
-      }
-    }
-
-    if (active) rafId = requestAnimationFrame(step);
-    else rafId = 0;
-  }
-
-  function kick() {
-    if (!rafId) {
-      lastTime = 0;
-      rafId = requestAnimationFrame(step);
-    }
-  }
-
-  document.addEventListener("pointermove", (event) => {
-    if (!finePointerQuery.matches || reduceMotionQuery.matches) return;
-    const target = event.target.closest("[data-tilt-card]");
-    if (!target) return;
-    const rect = target.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const nx = (event.clientX - rect.left) / rect.width - 0.5;
-    const ny = (event.clientY - rect.top) / rect.height - 0.5;
-    const b = bodies.get(target) || { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, gx: 0, gy: 0 };
-    b.tx = Math.max(-0.6, Math.min(0.6, nx * 1.6));
-    b.ty = Math.max(-0.6, Math.min(0.6, ny * 1.6));
-    b.gx = nx;
-    b.gy = ny;
-    bodies.set(target, b);
-    kick();
-  }, { passive: true });
-
-  document.addEventListener("pointerout", (event) => {
-    const target = event.target.closest?.("[data-tilt-card]");
-    if (!target) return;
-    if (event.relatedTarget && target.contains(event.relatedTarget)) return;
-    const b = bodies.get(target);
-    if (b) {
-      b.tx = 0;
-      b.ty = 0;
-      b.gx = -0.2;
-      b.gy = -0.3;
-      kick();
-    }
-  }, { passive: true });
-}
-
-/* ---------------- Count-up & confetti ---------------- */
-
-function countUpNumbers(root) {
-  const nodes = $$("[data-count-to]", root);
-  if (reduceMotionQuery.matches) {
-    for (const node of nodes) node.textContent = money(Number(node.dataset.countTo) || 0);
-    return;
-  }
-  const duration = 1050;
-  const start = performance.now();
-  function tick(now) {
-    const t = Math.min(1, (now - start) / duration);
-    const eased = t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
-    for (const node of nodes) {
-      const target = Number(node.dataset.countTo) || 0;
-      node.textContent = money(Math.round(target * eased));
-    }
-    if (t < 1) requestAnimationFrame(tick);
-  }
-  for (const node of nodes) node.textContent = money(0);
-  requestAnimationFrame(tick);
-}
-
-function animateBenchBars(root) {
-  const bars = $$(".fw-bench-track span", root);
-  for (const bar of bars) {
-    const target = bar.style.width;
-    if (!target || reduceMotionQuery.matches) continue;
-    bar.style.transition = "none";
-    bar.style.width = "0%";
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        bar.style.transition = "";
-        bar.style.width = target;
-      });
-    });
-  }
-}
-
-let fxParticles = [];
-let fxRaf = 0;
-
-function burstConfetti(originX, originY, intensity = 1) {
-  if (reduceMotionQuery.matches || !els.fxCanvas) return;
-  const canvas = els.fxCanvas;
-  const ctx = canvas.getContext("2d");
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  canvas.width = Math.round(window.innerWidth * dpr);
-  canvas.height = Math.round(window.innerHeight * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-  const colors = ["#2242FF", "#7C5CFF", "#FFB020", "#10B981", "#F43F5E", "#38BDF8"];
-  const count = Math.round(72 * intensity);
-  for (let i = 0; i < count; i += 1) {
-    const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
-    const speed = 320 + Math.random() * 520;
-    fxParticles.push({
-      x: originX + (Math.random() - 0.5) * 90,
-      y: originY,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      w: 6 + Math.random() * 6,
-      h: 8 + Math.random() * 8,
-      rot: Math.random() * Math.PI * 2,
-      vr: (Math.random() - 0.5) * 12,
-      color: colors[i % colors.length],
-      life: 0,
-      maxLife: 1.3 + Math.random() * 0.6,
-    });
-  }
-
-  if (!fxRaf) {
-    let last = performance.now();
-    const loop = (now) => {
-      const dt = Math.min(0.04, (now - last) / 1000);
-      last = now;
-      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-      fxParticles = fxParticles.filter((p) => p.life < p.maxLife);
-      for (const p of fxParticles) {
-        p.life += dt;
-        p.vy += 980 * dt;
-        p.vx *= 0.988;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.rot += p.vr * dt;
-        const alpha = Math.max(0, 1 - Math.max(0, p.life / p.maxLife - 0.65) / 0.35);
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
-        ctx.fillStyle = p.color;
-        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * (0.5 + 0.5 * Math.cos(p.rot * 1.7)));
-        ctx.restore();
-      }
-      if (fxParticles.length) fxRaf = requestAnimationFrame(loop);
-      else {
-        fxRaf = 0;
-        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    const tick = (s) => {
+      const k = 220;
+      const c = 24;
+      const dt = 1 / 60;
+      s.vx += (-k * (s.rx - s.trx) - c * s.vx) * dt;
+      s.vy += (-k * (s.ry - s.try_) - c * s.vy) * dt;
+      s.rx += s.vx * dt;
+      s.ry += s.vy * dt;
+      card.style.setProperty("--rx", `${s.rx.toFixed(2)}deg`);
+      card.style.setProperty("--ry", `${s.ry.toFixed(2)}deg`);
+      if (Math.abs(s.rx - s.trx) > 0.02 || Math.abs(s.ry - s.try_) > 0.02 || Math.abs(s.vx) > 0.02 || Math.abs(s.vy) > 0.02) {
+        s.raf = requestAnimationFrame(() => tick(s));
+      } else {
+        s.rx = s.trx;
+        s.ry = s.try_;
+        card.style.setProperty("--rx", `${s.rx}deg`);
+        card.style.setProperty("--ry", `${s.ry}deg`);
+        s.raf = 0;
       }
     };
-    fxRaf = requestAnimationFrame(loop);
+    const kick = (s) => {
+      if (!s.raf) s.raf = requestAnimationFrame(() => tick(s));
+    };
+
+    card.addEventListener("pointermove", (e) => {
+      if (!finePointerQuery.matches || reduceMotionQuery.matches) return;
+      const r = card.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width - 0.5;
+      const py = (e.clientY - r.top) / r.height - 0.5;
+      const s = tiltState.get(card);
+      s.trx = -py * 9;
+      s.try_ = px * 11;
+      kick(s);
+    });
+    card.addEventListener("pointerleave", () => {
+      const s = tiltState.get(card);
+      s.trx = 0;
+      s.try_ = 0;
+      kick(s);
+    });
   }
 }
 
-/* ---------------- Grading loading ceremony ---------------- */
+function countUpTag(root) {
+  const elsToCount = Array.from(root.querySelectorAll("[data-count-to]"));
+  for (const el of elsToCount) {
+    const target = Number(el.dataset.countTo) || 0;
+    if (reduceMotionQuery.matches || target <= 0) {
+      el.textContent = money(target);
+      continue;
+    }
+    const duration = 1050;
+    const start = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 4);
+      el.textContent = money(Math.round(target * eased));
+      if (t < 1 && el.isConnected) requestAnimationFrame(step);
+    };
+    el.textContent = money(0);
+    requestAnimationFrame(step);
+  }
+}
 
-function startScan(targetLabel, isBattle = false) {
-  clearInterval(state.scanTimer);
+/* ---------------- Confetti (brand paper colors) ---------------- */
+
+let fxRaf = 0;
+function burstConfetti() {
+  if (reduceMotionQuery.matches || !els.fxCanvas) return;
+  const canvas = els.fxCanvas;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(window.innerWidth * dpr);
+  canvas.height = Math.round(window.innerHeight * dpr);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  const colors = ["#FFD400", "#111111", "#FFD400", "#FFFFFF", "#E5B800"];
+  const cx = window.innerWidth / 2;
+  const cy = Math.min(window.innerHeight * 0.38, 340);
+  const pieces = Array.from({ length: 84 }, () => {
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.3;
+    const speed = 7 + Math.random() * 11;
+    return {
+      x: cx + (Math.random() - 0.5) * 120,
+      y: cy,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      w: 6 + Math.random() * 7,
+      h: 4 + Math.random() * 5,
+      rot: Math.random() * Math.PI,
+      vr: (Math.random() - 0.5) * 0.28,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      life: 0,
+    };
+  });
+
+  if (fxRaf) cancelAnimationFrame(fxRaf);
+  const start = performance.now();
+  const draw = (now) => {
+    const elapsed = now - start;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    let alive = 0;
+    for (const p of pieces) {
+      p.life += 1;
+      p.vy += 0.32;
+      p.vx *= 0.985;
+      p.vy *= 0.99;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rot += p.vr;
+      if (p.y < window.innerHeight + 40 && elapsed < 2300) alive += 1;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.globalAlpha = Math.max(0, Math.min(1, 1 - (elapsed - 1500) / 800));
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+    if (alive > 0 && elapsed < 2400) {
+      fxRaf = requestAnimationFrame(draw);
+    } else {
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      fxRaf = 0;
+    }
+  };
+  fxRaf = requestAnimationFrame(draw);
+}
+
+/* ---------------- Lookup & battle requests ---------------- */
+
+const SCAN_STEPS = [
+  "Fetching the homepage…",
+  "Reading titles, links, and words…",
+  "Checking domain and craft basics…",
+  "Running the published formula…",
+];
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function previewHost(raw) {
+  try {
+    const u = new URL(String(raw).includes("://") ? String(raw).trim() : `https://${String(raw).trim()}`);
+    return u.hostname.replace(/^www\./, "") || String(raw).slice(0, 24);
+  } catch {
+    return String(raw || "portfolio").slice(0, 28);
+  }
+}
+
+function beginScanCard(hostLabel) {
+  const seq = state.requestSeq;
   els.resultSection.hidden = false;
   els.resultContent.innerHTML = `
-    <div class="scan-wrap">
-      <div class="scan-card">
-        <div class="scan-grid" aria-hidden="true"></div>
-        <div class="scan-beam" aria-hidden="true"></div>
-        <div class="scan-center">
-          <div class="scan-spinner" aria-hidden="true"></div>
-          <p class="scan-kicker">${isBattle ? "Grading two contenders" : "Grading portfolio"}</p>
-          <p class="scan-host">${escapeHtml(targetLabel)}</p>
-        </div>
-      </div>
-      <ul class="scan-steps" id="scan-steps"></ul>
+    <div class="result-topbar">
+      <button type="button" class="text-btn" data-action="cancel-scan">← Back to search</button>
+    </div>
+    <div class="result-tag-wrap" id="scan-stage">
+      ${renderTag({ host: hostLabel, worth: 0, tier: "Studio", compare: { percent: 0 } }, state.finish, { className: "is-scanning" })}
+    </div>
+    <div class="scan-status">
+      <span class="scan-pill"><span class="scan-dot" aria-hidden="true"></span><span id="scan-step-text">${SCAN_STEPS[0]}</span></span>
+      <span id="scan-elapsed"></span>
     </div>
   `;
-
-  const steps = isBattle
-    ? ["Fetching both homepages…", "Comparing words and work sections…", "Checking links and custom domains…", "Declaring a winner…"]
-    : ["Fetching public HTML…", "Reading title, meta, and fonts…", "Counting words, links, and images…", "Stamping your Link Card…"];
+  const stage = document.getElementById("scan-stage");
+  const card = stage?.querySelector(".tag-card");
+  card?.querySelectorAll(".tag-worth, .tag-tier, .tag-bench, .tag-head, .tag-foot").forEach((el) => {
+    el.style.opacity = "0.35";
+  });
+  if (card) paintEngravings(card, state.finish);
 
   let idx = 0;
-  const paintSteps = () => {
-    const list = $("#scan-steps");
-    if (!list) return;
-    list.innerHTML = steps
-      .map(
-        (label, i) => `<li style="color:${i < idx ? "var(--link-text)" : i === idx ? "var(--ink)" : "var(--muted)"};font-weight:${i <= idx ? "600" : "400"}">${icon(i < idx ? "check" : "sparkles")}<span>${escapeHtml(label)}</span></li>`
-      )
-      .join("");
-    idx = Math.min(steps.length, idx + 1);
+  const timer = setInterval(() => {
+    if (seq !== state.requestSeq) {
+      clearInterval(timer);
+      return;
+    }
+    idx += 1;
+    const textEl = document.getElementById("scan-step-text");
+    const elapsedEl = document.getElementById("scan-elapsed");
+    if (textEl) textEl.textContent = SCAN_STEPS[idx % SCAN_STEPS.length];
+    if (idx >= 10 && elapsedEl) elapsedEl.textContent = "Large or slow hosts can take ~15s…";
+  }, 900);
+
+  els.scoreSubmit.disabled = true;
+  els.battleSubmit.disabled = true;
+  state.busy = true;
+  return () => {
+    clearInterval(timer);
+    if (seq === state.requestSeq) {
+      els.scoreSubmit.disabled = false;
+      els.battleSubmit.disabled = false;
+      state.busy = false;
+    }
   };
-  paintSteps();
-  state.scanTimer = setInterval(paintSteps, 1300);
 }
 
-function stopScan() {
-  clearInterval(state.scanTimer);
-  state.scanTimer = null;
+function beginScanBattle() {
+  const seq = state.requestSeq;
+  els.resultSection.hidden = false;
+  els.resultContent.innerHTML = `
+    <div class="result-topbar">
+      <button type="button" class="text-btn" data-action="cancel-scan">← Back to search</button>
+    </div>
+    <div class="battle-tags">
+      <div class="tag-card is-scanning finish-${state.finish}" style="aspect-ratio:1.905"><div class="tag-inner"></div><div class="tag-scanline"></div></div>
+      <div class="tag-card is-scanning finish-${state.finish}" style="aspect-ratio:1.905"><div class="tag-inner"></div><div class="tag-scanline"></div></div>
+    </div>
+    <div class="scan-status">
+      <span class="scan-pill"><span class="scan-dot" aria-hidden="true"></span><span id="scan-step-text">${SCAN_STEPS[0]}</span></span>
+    </div>
+  `;
+  let idx = 0;
+  const timer = setInterval(() => {
+    if (seq !== state.requestSeq) {
+      clearInterval(timer);
+      return;
+    }
+    idx += 1;
+    const textEl = document.getElementById("scan-step-text");
+    if (textEl) textEl.textContent = SCAN_STEPS[idx % SCAN_STEPS.length];
+  }, 950);
+  els.scoreSubmit.disabled = true;
+  els.battleSubmit.disabled = true;
+  state.busy = true;
+  return () => {
+    clearInterval(timer);
+    if (seq === state.requestSeq) {
+      els.scoreSubmit.disabled = false;
+      els.battleSubmit.disabled = false;
+      state.busy = false;
+    }
+  };
 }
 
-/* ---------------- Appraise & Battle ---------------- */
-
-async function appraise(raw, { push = true, scroll = true, keepInput = false } = {}) {
-  const value = String(raw || "").trim();
+async function appraise(rawValue, { push = true, scroll = true, instantScroll = false } = {}) {
+  const value = String(rawValue || "").trim();
   if (!value) {
-    setLookupStatus("Paste your portfolio URL first.", true);
-    els.urlInput.focus();
+    setLookupStatus("Paste a portfolio URL first.", true);
+    els.urlInput?.focus();
     return;
   }
+  if (/\s/.test(value)) {
+    setLookupStatus("That looks like a search phrase. Enter a website address like brittanychiang.com.", true);
+    return;
+  }
+
+  setMode("solo");
+  els.urlInput.value = value;
+  setLookupStatus("");
 
   state.controller?.abort();
   const controller = new AbortController();
   state.controller = controller;
   const seq = ++state.requestSeq;
+  const endScan = beginScanCard(previewHost(value));
+  const minDelay = reduceMotionQuery.matches ? 0 : sleep(1150);
 
-  setMode("solo");
-  if (!keepInput) els.urlInput.value = value;
-  els.scoreSubmit.disabled = true;
-  setLookupStatus(`Appraising ${value}…`);
-
-  startScan(value.replace(/^https?:\/\//i, ""), false);
-  if (scroll) els.resultSection.scrollIntoView({ behavior: reduceMotionQuery.matches ? "auto" : "smooth", block: "start" });
+  if (scroll) scrollToResult(instantScroll);
 
   try {
-    const response = await fetch(`/api/score?url=${encodeURIComponent(value)}`, { signal: controller.signal });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "Could not score that URL.");
+    const fetchPromise = (async () => {
+      const res = await fetch(`/api/score?url=${encodeURIComponent(value)}`, { signal: controller.signal });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.error) throw new Error(data.error || "Could not score that URL.");
+      return data;
+    })();
+    const [data] = await Promise.all([fetchPromise, minDelay]);
     if (seq !== state.requestSeq) return;
+    endScan();
 
-    stopScan();
     state.latest = data;
     state.latestBattle = null;
-    els.scoreSubmit.disabled = false;
-    setLookupStatus("");
+    els.resultContent.innerHTML = renderResultHtml(data);
+    const card = els.resultContent.querySelector(".tag-card");
+    if (card) {
+      paintEngravings(card, state.finish);
+      bindTiltCards(els.resultContent);
+    }
+    countUpTag(els.resultContent);
+    els.resultSection.hidden = false;
+    els.resultSection.removeAttribute("hidden");
+    if (scroll) scrollToResult(instantScroll);
+    syncSoloUrl(data.url || value, push);
 
-    renderResultView(data);
-    syncHistory({ url: data.url }, push);
-    loadBoard({ silent: true });
+    if (data.worth >= BENCHMARK_WORTH) burstConfetti();
+    loadBoard({ silent: true }).then(() => {
+      const row = state.boardRows.find((r) => r.host === data.host);
+      if (row && state.latest === data && card && row.rank) {
+        let rankEl = card.querySelector(".tag-rank");
+        if (!rankEl) {
+          rankEl = document.createElement("span");
+          rankEl.className = "tag-rank";
+          card.querySelector(".tag-head")?.appendChild(rankEl);
+        }
+        rankEl.textContent = `#${row.rank}`;
+      }
+    }).catch(() => {});
   } catch (error) {
-    if (error?.name === "AbortError") return;
-    if (seq !== state.requestSeq) return;
-    stopScan();
-    els.scoreSubmit.disabled = false;
-    els.battleSubmit.disabled = false;
+    if (error?.name === "AbortError" || seq !== state.requestSeq) return;
+    endScan();
     els.resultSection.hidden = true;
-    const message = error?.message || "Could not reach that site. Check the URL and try again.";
-    setLookupStatus(message, true);
-    showToast(message, "error");
+    state.latest = null;
+    setLookupStatus(error?.message || "Could not reach that site. Check the URL and try again.", true);
+    if (scroll) {
+      document.getElementById("calculator")?.scrollIntoView({ behavior: reduceMotionQuery.matches ? "auto" : "smooth", block: "start" });
+    }
   }
 }
 
-async function runBattle(rawA, rawB, { push = true, scroll = true } = {}) {
+function scrollToResult(instant = false) {
+  const top = els.resultSection.getBoundingClientRect().top + window.scrollY - 76;
+  window.scrollTo({ top: Math.max(0, top), behavior: instant || reduceMotionQuery.matches ? "auto" : "smooth" });
+}
+
+function syncSoloUrl(url, push) {
+  const target = `/?url=${encodeURIComponent(url)}`;
+  if (window.location.pathname + window.location.search === target) return;
+  try {
+    if (push) history.pushState({ url }, "", target);
+    else history.replaceState({ url }, "", target);
+  } catch {}
+}
+
+function syncBattleUrl(urlA, urlB, push) {
+  const target = `/?a=${encodeURIComponent(urlA)}&b=${encodeURIComponent(urlB)}`;
+  try {
+    if (push) history.pushState({}, "", target);
+    else history.replaceState({}, "", target);
+  } catch {}
+}
+
+async function runBattle(rawA, rawB, { push = true, scroll = true, instantScroll = false } = {}) {
   const a = String(rawA || "").trim();
   const b = String(rawB || "").trim();
   if (!a || !b) {
-    setLookupStatus("Enter two portfolio URLs for a battle.", true);
-    (a ? els.battleB : els.battleA).focus();
+    setLookupStatus("Enter two portfolio URLs to compare.", true);
     return;
   }
+  setMode("battle");
+  els.battleA.value = a;
+  els.battleB.value = b;
+  setLookupStatus("");
 
   state.controller?.abort();
   const controller = new AbortController();
   state.controller = controller;
   const seq = ++state.requestSeq;
+  const endScan = beginScanBattle();
+  const minDelay = reduceMotionQuery.matches ? 0 : sleep(1250);
 
-  setMode("battle");
-  els.battleA.value = a;
-  els.battleB.value = b;
-  els.battleSubmit.disabled = true;
-  setLookupStatus("Scouting both portfolios…");
-
-  const labelA = a.replace(/^https?:\/\//i, "");
-  const labelB = b.replace(/^https?:\/\//i, "");
-  startScan(`${labelA} vs ${labelB}`, true);
-  if (scroll) els.resultSection.scrollIntoView({ behavior: reduceMotionQuery.matches ? "auto" : "smooth", block: "start" });
+  if (scroll) scrollToResult(instantScroll);
 
   try {
-    const response = await fetch(`/api/battle?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`, { signal: controller.signal });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "Could not run that battle.");
+    const fetchPromise = (async () => {
+      const res = await fetch(`/api/battle?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`, { signal: controller.signal });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.error) throw new Error(data.error || "Could not run that battle.");
+      return data;
+    })();
+    const [data] = await Promise.all([fetchPromise, minDelay]);
     if (seq !== state.requestSeq) return;
+    endScan();
 
-    stopScan();
     state.latestBattle = data;
     state.latest = null;
-    els.battleSubmit.disabled = false;
-    setLookupStatus("");
-
-    renderBattleView(data);
-    syncHistory({ a: data.a.url, b: data.b.url }, push);
+    els.resultContent.innerHTML = renderBattleHtml(data);
+    paintEngravings(els.resultContent, state.finish);
+    bindTiltCards(els.resultContent);
+    els.resultSection.hidden = false;
+    if (scroll) scrollToResult(instantScroll);
+    syncBattleUrl(data.a?.url || a, data.b?.url || b, push);
+    if (data.winner !== "draw") burstConfetti();
     loadBoard({ silent: true });
   } catch (error) {
-    if (error?.name === "AbortError") return;
-    if (seq !== state.requestSeq) return;
-    stopScan();
-    els.battleSubmit.disabled = false;
-    els.scoreSubmit.disabled = false;
+    if (error?.name === "AbortError" || seq !== state.requestSeq) return;
+    endScan();
     els.resultSection.hidden = true;
-    const message = error?.message || "Could not run that battle.";
-    setLookupStatus(message, true);
-    showToast(message, "error");
+    setLookupStatus(error?.message || "Could not run that battle. Check both URLs and try again.", true);
   }
 }
 
-function syncHistory(params, push) {
-  const url = new URL(window.location.href);
-  url.search = "";
-  for (const [key, value] of Object.entries(params)) {
-    if (value) url.searchParams.set(key, value);
-  }
-  const method = push ? "pushState" : "replaceState";
-  history[method](params, "", `${url.pathname}${url.search}`);
+function cancelActiveScan() {
+  state.requestSeq += 1;
+  state.controller?.abort();
+  state.busy = false;
+  els.scoreSubmit.disabled = false;
+  els.battleSubmit.disabled = false;
+  els.resultSection.hidden = true;
+  state.latest = null;
+  state.latestBattle = null;
+  setLookupStatus("");
+  try {
+    history.replaceState({}, "", "/");
+  } catch {}
+  document.getElementById("calculator")?.scrollIntoView({ behavior: reduceMotionQuery.matches ? "auto" : "smooth" });
+  setTimeout(() => (state.mode === "solo" ? els.urlInput : els.battleA)?.focus(), 300);
 }
 
-function renderResultView(data) {
-  const safeUrl = escapeHtml(safeHttpUrl(data.url));
-  const glowColor =
-    state.finish === "holo"
-      ? "rgba(176, 132, 255, 0.45)"
-      : state.finish === "paper"
-        ? "rgba(217, 166, 60, 0.28)"
-        : state.finish === "ink"
-          ? "rgba(92, 116, 255, 0.32)"
-          : "rgba(34, 66, 255, 0.36)";
+/* ---------------- Result & battle views ---------------- */
 
-  els.resultContent.innerHTML = `
+function renderResultHtml(data) {
+  const url = safeHttpUrl(data.url || `https://${data.host}`);
+  return `
     <div class="result-topbar">
-      <button type="button" class="pill-btn subtle-pill" data-action="new-search">${icon("arrowLeft")} New search</button>
-      <a class="pill-btn subtle-pill" href="${safeUrl}" target="_blank" rel="noopener noreferrer">Open ${escapeHtml(data.host)} ${icon("external")}</a>
-    </div>
-    <div class="result-stage">
-      <div class="result-glow" aria-hidden="true" style="--stage-glow:${glowColor}"></div>
-      <div id="result-card-holder">${renderCard(data, { finish: state.finish, stamp: true, animateNumber: true })}</div>
+      <button type="button" class="text-btn" data-action="new-search">← New search</button>
+      <a class="text-btn" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Open site ${icon("arrowUpRight")}</a>
     </div>
 
-    ${data.successful === false ? `<p class="board-status" style="margin-top:12px;color:var(--coral)">This URL did not return a clean 2xx/3xx status, so it stays off the public leaderboard.</p>` : ""}
-
-    <div class="result-actions" role="group" aria-label="Share and export">
-      <button type="button" class="action-btn action-primary" data-action="share-x">${xLogoSvg()} Share on X</button>
-      <button type="button" class="action-btn" data-action="save-png">${icon("download")} Save PNG</button>
-      <button type="button" class="action-btn" data-action="copy-image">${icon("image")} Copy image</button>
-      <button type="button" class="action-btn" data-action="copy-link">${icon("copy")} Copy link</button>
-      <button type="button" class="action-btn" data-action="go-rank">${icon("trophy")} ${data.rank ? `Rank #${data.rank}` : "View board"}</button>
+    <div class="result-tag-wrap">
+      ${renderTag(data, state.finish)}
     </div>
 
-    <div class="result-subactions">
-      <div class="result-finish">
-        <span>Finish</span>
-        <div class="finish-dots">${finishDotsHtml()}</div>
+    <div class="result-actions">
+      <button type="button" class="btn btn-accent" data-action="share-x">Share on X ${icon("arrowUpRight")}</button>
+      <button type="button" class="btn btn-outline" data-action="save-png">${icon("download")} Download tag</button>
+      <button type="button" class="btn btn-outline" data-action="copy-image">${icon("copy")} Copy image</button>
+      <button type="button" class="btn btn-outline" data-action="copy-link">${icon("link")} Copy link</button>
+      <button type="button" class="btn btn-outline" data-action="go-rank">${icon("trophy")} ${data.rank ? `Rank #${data.rank}` : "Rank"}</button>
+    </div>
+
+    <div class="result-subrow">
+      ${finishSwatchesHtml()}
+      <div class="result-sub-actions">
+        <button type="button" class="text-btn" data-action="challenge">${icon("swords")} Challenge a friend</button>
+        <button type="button" class="text-btn" data-action="compare-with">Compare with someone →</button>
       </div>
-      <button type="button" class="text-action" data-action="challenge">${icon("swords")} Challenge a friend</button>
-      <button type="button" class="text-action" data-action="random-from-board">${icon("sparkles")} Try a random site</button>
     </div>
 
-    <div class="result-grid">
-      ${renderBreakdown(data)}
-      ${renderAwards(data.awards)}
+    ${renderBreakdown(data)}
+    ${renderBadges(data.awards || [])}
+
+    <div class="try-again-block">
+      <h3>Try another portfolio</h3>
+      <form class="lookup-bar" id="result-retry-form" autocomplete="off">
+        ${icon("link", "bar-icon")}
+        <input type="text" inputmode="url" placeholder="Paste another URL" aria-label="Another portfolio URL" id="result-retry-input">
+        <button type="submit" class="btn btn-accent lookup-submit">Calculate</button>
+      </form>
+    </div>
+  `;
+}
+
+function renderBattleHtml(battle) {
+  const a = battle.a || {};
+  const b = battle.b || {};
+  const winnerSide = battle.winner;
+  let title = "It’s a dead heat.";
+  let sub = `Both portfolios land on ${money(a.worth || 0)}.`;
+  if (winnerSide === "a" || winnerSide === "b") {
+    const w = winnerSide === "a" ? a : b;
+    const l = winnerSide === "a" ? b : a;
+    title = `${w.host} takes it.`;
+    sub = `${money(w.worth)} against ${money(l.worth)} — a margin of ${money(battle.gap || Math.abs(w.worth - l.worth))}.`;
+  }
+  const side = (item, key, label) => `
+    <div class="battle-side ${winnerSide === key ? "is-winner" : ""}">
+      <div class="battle-side-head">
+        <strong>${escapeHtml(item.host || label)}</strong>
+        <span class="battle-flag">${winnerSide === "draw" ? label : winnerSide === key ? "Winner" : "Runner-up"}</span>
+      </div>
+      ${renderTag(item, state.finish)}
+      ${renderBreakdown(item)}
     </div>
   `;
 
-  els.resultSection.hidden = false;
-  countUpNumbers(els.resultContent);
-  animateBenchBars(els.resultContent);
-  requestAnimationFrame(() => {
-    const rect = els.resultContent.getBoundingClientRect();
-    const tierBoost = data.tier === "Canon" || data.tier === "Signature" ? 1.25 : 1;
-    burstConfetti(Math.min(window.innerWidth - 40, Math.max(40, rect.left + rect.width / 2)), Math.max(90, rect.top + 80), tierBoost);
-  });
-}
-
-function renderBattleView(data) {
-  const { a, b, winner, gap } = data;
-  const winnerData = winner === "a" ? a : winner === "b" ? b : null;
-  const title = winnerData ? `${winnerData.host} takes the crown.` : "A dead heat.";
-  const sub = winnerData
-    ? `${winnerData.tier} beats ${winnerData === a ? b.tier : a.tier} on the exact same rules.`
-    : `Both landed at ${money(a.worth)}. Nobody gets bragging rights today.`;
-
-  const slot = (d, side) => {
-    const isWinner = winner === side;
-    const isLoser = winner !== "draw" && !isWinner;
-    return `
-      <div class="battle-slot${isWinner ? " is-winner" : isLoser ? " is-loser" : ""}">
-        ${isWinner ? `<span class="winner-ribbon">${icon("crown")} Winner</span>` : ""}
-        ${renderCard(d, { finish: state.finish, stamp: true, animateNumber: true })}
-      </div>
-    `;
-  };
-
-  els.resultContent.innerHTML = `
-    <div class="battle-result-wrap">
-      <div class="result-topbar">
-        <button type="button" class="pill-btn subtle-pill" data-action="new-search">${icon("arrowLeft")} New search</button>
-        <button type="button" class="pill-btn subtle-pill" data-action="rematch">${icon("refresh")} Swap &amp; rematch</button>
-      </div>
-      <div class="battle-banner">
-        <div>
-          <h3>${escapeHtml(title)}</h3>
-          <p>${escapeHtml(sub)}</p>
-        </div>
-        <span class="gap-badge">${winnerData ? `Margin ${money(gap)}` : "Dead heat"}</span>
-      </div>
-      <div class="battle-grid">
-        ${slot(a, "a")}
-        ${slot(b, "b")}
-      </div>
-      <div class="battle-foot-actions">
-        <button type="button" class="action-btn action-primary" data-action="battle-share-x">${xLogoSvg()} Share battle on X</button>
-        <button type="button" class="action-btn" data-action="battle-save-png">${icon("download")} Save battle PNG</button>
-        <button type="button" class="action-btn" data-action="battle-copy-link">${icon("copy")} Copy battle link</button>
-      </div>
+  return `
+    <div class="result-topbar">
+      <button type="button" class="text-btn" data-action="new-search">← New battle</button>
+      <span class="text-btn" style="cursor:default">Solo rules, side by side</span>
+    </div>
+    <div class="battle-verdict">
+      <h2>${escapeHtml(title)}</h2>
+      <p>${escapeHtml(sub)}</p>
+    </div>
+    <div class="battle-tags">
+      ${side(a, "a", "Contender A")}
+      ${side(b, "b", "Contender B")}
+    </div>
+    <div class="result-actions" style="justify-content:center;margin-top:32px">
+      <button type="button" class="btn btn-accent" data-action="battle-share-x">Share on X ${icon("arrowUpRight")}</button>
+      <button type="button" class="btn btn-outline" data-action="battle-save-png">${icon("download")} Save battle image</button>
+      <button type="button" class="btn btn-outline" data-action="battle-copy-link">${icon("link")} Copy link</button>
+      <button type="button" class="btn btn-outline" data-action="compare-with">New battle</button>
     </div>
   `;
-
-  els.resultSection.hidden = false;
-  countUpNumbers(els.resultContent);
-  animateBenchBars(els.resultContent);
-  const rect = els.resultContent.getBoundingClientRect();
-  burstConfetti(rect.left + rect.width / 2, Math.max(100, rect.top + 110), 1.2);
 }
 
-function startChallenge(prefillUrl) {
-  setMode("battle");
-  els.battleA.value = prefillUrl || state.latest?.url || "";
-  els.battleB.value = "";
-  const hero = document.querySelector("#calculator");
-  hero.scrollIntoView({ behavior: reduceMotionQuery.matches ? "auto" : "smooth", block: "start" });
-  setTimeout(() => {
-    (els.battleA.value ? els.battleB : els.battleA).focus();
-  }, reduceMotionQuery.matches ? 0 : 420);
-  showToast("Add a friend's portfolio and settle it on the board.");
-}
+/* ---------------- Sharing & export actions ---------------- */
 
-/* ---------------- Share & export helpers ---------------- */
+function openTweet(text, url) {
+  const params = new URLSearchParams({ text, url });
+  window.open(`https://x.com/intent/tweet?${params.toString()}`, "_blank", "noopener,noreferrer");
+}
 
 async function copyText(text) {
   if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text);
-    return;
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {}
   }
-  const ta = document.createElement("textarea");
-  ta.value = text;
-  ta.style.position = "fixed";
-  ta.style.opacity = "0";
-  document.body.appendChild(ta);
-  ta.select();
-  document.execCommand("copy");
-  ta.remove();
-}
-
-function openTweet(text, url) {
-  const intent = `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
-  window.open(intent, "_blank", "noopener,noreferrer");
-}
-
-async function handleResultAction(action, button) {
   try {
-    if (action === "new-search") {
-      state.controller?.abort();
-      state.requestSeq += 1;
-      stopScan();
-      els.resultSection.hidden = true;
-      els.scoreSubmit.disabled = false;
-      els.battleSubmit.disabled = false;
-      setLookupStatus("");
-      history.pushState({}, "", window.location.pathname);
-      document.querySelector("#calculator").scrollIntoView({ behavior: reduceMotionQuery.matches ? "auto" : "smooth" });
-      setTimeout(() => (state.mode === "solo" ? els.urlInput : els.battleA).focus(), 300);
-      return;
-    }
-
-    if (action === "challenge") {
-      startChallenge(state.latest?.url || "");
-      return;
-    }
-
-    if (action === "random-from-board") {
-      await pickRandomFromBoard();
-      return;
-    }
-
-    if (action === "go-rank") {
-      await goToRank(state.latest?.host);
-      return;
-    }
-
-    if (action === "retry-board") {
-      loadBoard();
-      return;
-    }
-
-    if (action === "rematch" && state.latestBattle) {
-      const { a, b } = state.latestBattle;
-      await runBattle(b.url, a.url);
-      return;
-    }
-
-    if (action === "share-x" && state.latest) {
-      const url = shareUrlFor(state.latest.url, window.location.origin);
-      openTweet(shareTextFor(state.latest), url);
-      return;
-    }
-
-    if (action === "save-png" && state.latest) {
-      if (document.fonts?.ready) await document.fonts.ready;
-      button?.setAttribute("disabled", "");
-      try {
-        const canvas = renderCardCanvas(state.latest, state.finish);
-        await downloadCanvas(canvas, `folioworth-${state.latest.host}.png`);
-        showToast("Card saved as PNG.", "success");
-      } finally {
-        button?.removeAttribute("disabled");
-      }
-      return;
-    }
-
-    if (action === "copy-image" && state.latest) {
-      if (document.fonts?.ready) await document.fonts.ready;
-      const canvas = renderCardCanvas(state.latest, state.finish);
-      try {
-        await copyCanvas(canvas);
-        showToast("Image copied — paste it straight into a post.", "success");
-      } catch {
-        await downloadCanvas(canvas, `folioworth-${state.latest.host}.png`);
-        showToast("Clipboard blocked here — downloaded the PNG instead.");
-      }
-      return;
-    }
-
-    if (action === "copy-link" && state.latest) {
-      await copyText(shareUrlFor(state.latest.url, window.location.origin));
-      flashCopied(button);
-      showToast("Link copied to clipboard.", "success");
-      return;
-    }
-
-    if (action === "battle-share-x" && state.latestBattle) {
-      openTweet(battleShareText(state.latestBattle), battleShareUrl(state.latestBattle));
-      return;
-    }
-
-    if (action === "battle-save-png" && state.latestBattle) {
-      if (document.fonts?.ready) await document.fonts.ready;
-      const canvas = renderBattleCanvas(state.latestBattle, state.finish);
-      await downloadCanvas(canvas, "folioworth-battle.png");
-      showToast("Battle card saved as PNG.", "success");
-      return;
-    }
-
-    if (action === "battle-copy-link" && state.latestBattle) {
-      await copyText(battleShareUrl(state.latestBattle));
-      flashCopied(button);
-      showToast("Battle link copied — send it to a friend.", "success");
-    }
-  } catch (error) {
-    showToast(error?.message || "That action failed. Please try again.", "error");
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;top:-9999px;opacity:0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
   }
 }
 
-function flashCopied(button) {
-  if (!button) return;
-  const original = button.innerHTML;
-  button.classList.add("is-copied");
-  button.innerHTML = `${icon("check")} Copied`;
-  setTimeout(() => {
-    if (!button.isConnected) return;
-    button.classList.remove("is-copied");
-    button.innerHTML = original;
-  }, 1700);
-}
-
-function battleShareUrl(battle) {
-  const u = new URL(window.location.pathname, window.location.origin);
-  u.searchParams.set("a", battle.a.url);
-  u.searchParams.set("b", battle.b.url);
-  return u.toString();
-}
-
-async function goToRank(host) {
-  if (!host) return;
-  const idx = state.boardRows.findIndex((r) => r.host === host);
-  if (idx >= 10 && !state.boardExpanded) {
-    state.boardExpanded = true;
-  }
-  renderBoardRows();
-  const board = document.querySelector("#leaderboard");
-  board.scrollIntoView({ behavior: reduceMotionQuery.matches ? "auto" : "smooth", block: "start" });
-  setTimeout(() => {
-    const row = $$(".board-row").find((el) => el.dataset.host === host);
-    if (row) {
-      row.classList.add("is-me");
-      row.animate?.([{ opacity: 0.45 }, { opacity: 1 }], { duration: 650, easing: "ease-out" });
-    }
-  }, reduceMotionQuery.matches ? 50 : 450);
-}
-
-async function pickRandomFromBoard() {
-  if (!state.boardRows.length) await loadBoard({ silent: true });
-  const pool = state.boardRows.filter((r) => r.url !== state.latest?.url);
-  if (!pool.length) {
-    showToast("No other entries on the board yet — be the next one!");
+async function handleAction(action) {
+  if (action === "cancel-scan") {
+    cancelActiveScan();
     return;
   }
-  const pick = pool[Math.floor(Math.random() * pool.length)];
-  setMode("solo");
-  await appraise(pick.url);
+  if (action === "new-search") {
+    document.getElementById("calculator")?.scrollIntoView({ behavior: reduceMotionQuery.matches ? "auto" : "smooth" });
+    setTimeout(() => (state.mode === "solo" ? els.urlInput : els.battleA)?.focus(), 280);
+    return;
+  }
+
+  if (action === "compare-with") {
+    const seed = state.latest?.host ? state.latest.host : state.latestBattle?.a?.host || "";
+    setMode("battle", { focus: false });
+    els.battleA.value = seed;
+    els.battleB.value = "";
+    document.getElementById("calculator")?.scrollIntoView({ behavior: reduceMotionQuery.matches ? "auto" : "smooth" });
+    setTimeout(() => els.battleB?.focus(), 350);
+    return;
+  }
+
+  if (action === "go-rank") {
+    const rank = state.latest?.rank;
+    if (!rank) {
+      showToast("This entry is not on the public board yet.");
+      return;
+    }
+    goToRank(rank);
+    return;
+  }
+
+  if (action.startsWith("battle-")) {
+    const battle = state.latestBattle;
+    if (!battle) return;
+    const bUrl = `${SITE_ORIGIN}/?a=${encodeURIComponent(battle.a?.url || "")}&b=${encodeURIComponent(battle.b?.url || "")}`;
+    try {
+      await document.fonts.ready;
+      if (action === "battle-share-x") {
+        openTweet(battleShareText(battle), bUrl);
+      } else if (action === "battle-save-png") {
+        await downloadCanvas(renderBattleCanvas(battle, state.finish), "folioworth-battle.png");
+        showToast("Saved battle image");
+      } else if (action === "battle-copy-link") {
+        const ok = await copyText(bUrl);
+        showToast(ok ? "Battle link copied" : "Could not copy link");
+      }
+    } catch (e) {
+      showToast(e?.message || "Could not create that image");
+    }
+    return;
+  }
+
+  const data = state.latest;
+  if (!data) return;
+  const linkUrl = shareUrlFor(data);
+
+  try {
+    if (action === "share-x") {
+      openTweet(shareTextFor(data), linkUrl);
+      return;
+    }
+    if (action === "save-png") {
+      await document.fonts.ready;
+      await downloadCanvas(renderCardCanvas(data, state.finish), `folioworth-${data.host}.png`);
+      showToast("Saved your tag as PNG");
+      return;
+    }
+    if (action === "copy-image") {
+      await document.fonts.ready;
+      try {
+        await copyCanvas(renderCardCanvas(data, state.finish));
+        showToast("Copied card image to clipboard");
+      } catch {
+        await downloadCanvas(renderCardCanvas(data, state.finish), `folioworth-${data.host}.png`);
+        showToast("Clipboard blocked images, so I downloaded the PNG instead");
+      }
+      return;
+    }
+    if (action === "copy-link") {
+      const ok = await copyText(linkUrl);
+      showToast(ok ? "Link copied" : "Copy failed — copy the address bar URL");
+      return;
+    }
+    if (action === "challenge") {
+      const text = `Can your portfolio beat mine? Mine is worth ${money(data.worth)} on FolioWorth (${tierInfo(data.tier).name} tier). Try to beat it:`;
+      const ok = await copyText(`${text} ${linkUrl}`);
+      showToast(ok ? "Challenge copied — paste it to a friend" : "Could not copy challenge text");
+    }
+  } catch (e) {
+    showToast(e?.message || "That action did not complete.");
+  }
 }
 
 /* ---------------- Leaderboard ---------------- */
 
-async function loadBoard({ silent = false } = {}) {
-  if (!silent && !state.boardLoaded) {
-    els.boardStatus.textContent = "Loading the board…";
-  }
-  $("#board-refresh .ic")?.classList.add("is-spinning");
-
-  try {
-    const response = await fetch("/api/leaderboard");
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Could not load the board.");
-
-    state.boardRows = Array.isArray(data.rows) ? data.rows : [];
-    state.boardTotal = data.total ?? state.boardRows.length;
-    state.boardLoaded = true;
-
-    updateSamplesFromBoard(state.boardRows);
-    renderPodium(state.boardRows.slice(0, 3));
-    renderBoardRows();
-
-    els.boardStatus.textContent = state.boardRows.length
-      ? `${state.boardTotal} portfolios appraised · Top 100 ranked by worth`
-      : data.message || "No portfolios on the board yet. Appraise yours to open it.";
-  } catch (error) {
-    if (!state.boardRows.length) {
-      els.podium.innerHTML = "";
-      els.boardList.innerHTML = `
-        <li class="sk-row" style="animation:none;justify-content:space-between;flex-wrap:wrap">
-          <span style="font-size:14px;color:var(--muted)">The leaderboard could not be loaded right now.</span>
-          <button type="button" class="pill-btn subtle-pill" data-action="retry-board">${icon("refresh")} Retry</button>
-        </li>`;
-      els.boardStatus.textContent = "Scoring still works — your lookup will place you on the board.";
-    } else {
-      els.boardStatus.textContent = "Board refresh failed — showing the last loaded rankings.";
-    }
-  } finally {
-    $("#board-refresh .ic")?.classList.remove("is-spinning");
-  }
+function boardRowUrl(row) {
+  return row.url || `https://${row.host}`;
 }
 
-function renderPodium(top3) {
-  if (!top3.length) {
-    els.podium.innerHTML = "";
-    els.podium.hidden = true;
+function renderPodium(rows) {
+  if (!els.podium) return;
+  if (!rows.length) {
+    els.podium.innerHTML = `<p class="board-status" style="grid-column:1/-1;padding:28px 0">No sites ranked yet. Value a portfolio above to take #1.</p>`;
     return;
   }
-  els.podium.hidden = false;
+  const first = rows[0];
+  const second = rows[1];
+  const third = rows[2];
+  const item = (row, place) => {
+    if (!row) return `<div class="podium-item"></div>`;
+    const plinthCls = place === 1 ? "plinth-1" : place === 2 ? "plinth-2" : "plinth-3";
+    return `
+      <div class="podium-item podium-${place}">
+        <button type="button" class="podium-top" data-appraise-url="${escapeHtml(boardRowUrl(row))}" aria-label="Value ${escapeHtml(row.host)}, ranked ${place}">
+          ${place === 1 ? `<svg class="podium-crown" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 4.5 4L12 5l4.5 6L21 7l-2 11H5L3 7Z" fill="#FFD400" stroke="#111111" stroke-width="1.6" stroke-linejoin="round"/></svg>` : ""}
+          ${avatarHtml(row.host, "podium-ava")}
+          <span class="podium-host">${escapeHtml(row.host)}</span>
+          <span class="podium-worth">${money(row.worth)}</span>
+        </button>
+        <div class="plinth ${plinthCls}" aria-hidden="true">${place}</div>
+      </div>
+    `;
+  };
+  els.podium.innerHTML = item(second, 2) + item(first, 1) + item(third, 3);
+}
 
-  const slots = [
-    top3[1] ? { row: top3[1], cls: "podium-2 podium-order-2", num: 2, crown: false } : null,
-    top3[0] ? { row: top3[0], cls: "podium-1 podium-order-1", num: 1, crown: true } : null,
-    top3[2] ? { row: top3[2], cls: "podium-3 podium-order-3", num: 3, crown: false } : null,
-  ].filter(Boolean);
-
-  els.podium.innerHTML = slots
-    .map(({ row, cls, num, crown }) => {
-      const shareUrl = `/?url=${encodeURIComponent(row.url || `https://${row.host}`)}`;
-      const hue = hashHue(row.host);
-      return `
-        <a class="podium-card ${cls}" href="${escapeHtml(shareUrl)}" data-appraise-link="1">
-          <div class="crown-badge" aria-hidden="true">${crown ? icon("crown") : `<span style="font-family:var(--font-mono);font-size:13px;color:var(--muted)">#${num}</span>`}</div>
-          <span class="site-ava podium-ava" style="--ava-hue:${hue}"><b aria-hidden="true">${escapeHtml(row.host.charAt(0).toUpperCase())}</b><img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(row.host)}&amp;sz=128" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></span>
-          <div class="podium-mid">
-            <p class="podium-host">${escapeHtml(row.host)}</p>
-            <span class="podium-tier" style="--tier-soft:${tierInfo(row.tier).soft};--tier-ink:${tierInfo(row.tier).ink}"><span class="tier-pill">${icon(tierInfo(row.tier).icon)}<span>${escapeHtml(row.tier)}</span></span></span>
-          </div>
-          <p class="podium-worth">${money(row.worth)}</p>
-          <div class="plinth" aria-hidden="true">${num}</div>
-        </a>
-      `;
-    })
+function renderBoardRows(rows) {
+  if (!els.boardList) return;
+  const rest = rows.slice(3);
+  const visible = state.boardExpanded ? rest : rest.slice(0, 7);
+  els.boardList.innerHTML = visible
+    .map((row) => `
+      <li class="board-row" data-rank="${row.rank}" data-host="${escapeHtml(row.host)}">
+        <span class="b-rank">#${row.rank}</span>
+        <div class="b-site">
+          ${avatarHtml(row.host, "b-ava")}
+          <button type="button" class="b-host-link" data-appraise-url="${escapeHtml(boardRowUrl(row))}">${escapeHtml(row.host)}</button>
+        </div>
+        <span class="b-tier">${escapeHtml(tierInfo(row.tier).name)}</span>
+        <div class="b-right">
+          <span class="b-worth">${money(row.worth)}</span>
+          <a class="b-open" href="${escapeHtml(safeHttpUrl(boardRowUrl(row)))}" target="_blank" rel="noopener noreferrer" aria-label="Open ${escapeHtml(row.host)}">${icon("arrowUpRight")}</a>
+        </div>
+      </li>
+    `)
     .join("");
-}
 
-function hashHue(str) {
-  let h = 0;
-  for (let i = 0; i < String(str).length; i += 1) h = (h * 31 + str.charCodeAt(i)) >>> 0;
-  return h % 360;
-}
-
-function renderBoardRows() {
-  const rows = state.boardRows;
-  const start = 3;
-  const end = state.boardExpanded ? rows.length : Math.min(10, rows.length);
-  const visible = rows.slice(start, end);
-
-  const highlightHost = state.latest?.host || null;
-
-  if (!rows.length) {
-    els.boardList.innerHTML = `
-      <li class="sk-row" style="animation:none;justify-content:space-between;flex-wrap:wrap;padding:24px 22px">
-        <span style="font-size:14px;color:var(--muted)">No entries yet — appraise a portfolio to claim rank #1.</span>
-        <button type="button" class="pill-btn subtle-pill" data-action="new-search">${icon("sparkles")} Appraise yours</button>
-      </li>`;
-  } else {
-    els.boardList.innerHTML = visible
-      .map((row) => {
-        const tier = tierInfo(row.tier);
-        const appraiseHref = `/?url=${encodeURIComponent(row.url || `https://${row.host}`)}`;
-        return `
-          <li class="board-row${row.host === highlightHost ? " is-me" : ""}" data-host="${escapeHtml(row.host)}">
-            <span class="b-rank">#${row.rank}</span>
-            <div class="b-person">
-              ${avatarHtml(row.host, "ava-sm")}
-              <div class="b-info">
-                <a class="b-host-link" href="${escapeHtml(appraiseHref)}" data-appraise-link="1">${escapeHtml(row.host)}</a>
-                <span class="b-tier-sub">${escapeHtml(row.tier)}</span>
-              </div>
-            </div>
-            <span class="b-tier"><span class="tier-pill" style="--tier-soft:${tier.soft};--tier-ink:${tier.ink}">${icon(tier.icon)}<span>${escapeHtml(row.tier)}</span></span></span>
-            <strong class="b-worth">${money(row.worth)}</strong>
-            <a class="icon-btn b-open" href="${escapeHtml(safeHttpUrl(row.url || `https://${row.host}`))}" target="_blank" rel="noopener noreferrer" aria-label="Open ${escapeHtml(row.host)} in new tab" title="Visit ${escapeHtml(row.host)}">${icon("arrowUpRight")}</a>
-          </li>
-        `;
-      })
-      .join("");
-  }
-
-  if (rows.length > 10) {
-    els.boardMore.hidden = false;
-    els.boardMore.textContent = state.boardExpanded ? "Show top 10" : `Show all ${rows.length}`;
-  } else {
-    els.boardMore.hidden = true;
+  if (els.boardMore) {
+    els.boardMore.hidden = rows.length <= 10;
+    els.boardMore.textContent = state.boardExpanded ? "Show top 10" : `Show full leaderboard (${rows.length})`;
   }
 }
 
-/* ---------------- SPA link interception & popstate ---------------- */
+let lastBoardFetch = 0;
+async function loadBoard({ silent = false, force = false } = {}) {
+  if (!force && state.boardLoaded && Date.now() - lastBoardFetch < 15000) return;
+  if (!silent) {
+    els.boardStatus.textContent = "";
+  }
+  try {
+    const res = await fetch("/api/leaderboard");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) throw new Error(data.error || "Could not load the board.");
+    const rows = Array.isArray(data.rows) ? data.rows : [];
+    state.boardRows = rows;
+    state.boardTotal = Number(data.total ?? rows.length) || rows.length;
+    lastBoardFetch = Date.now();
 
-function handleLocation(popOnly = true) {
+    renderPodium(rows);
+    renderBoardRows(rows);
+    state.boardLoaded = true;
+
+    els.boardTotal.textContent = state.boardTotal
+      ? `${state.boardTotal} ${state.boardTotal === 1 ? "portfolio" : "portfolios"} on the board`
+      : "Live leaderboard";
+
+    if (!rows.length) {
+      els.boardStatus.textContent = data.message || "Appraise a portfolio to open the board.";
+    } else {
+      els.boardStatus.textContent = "";
+    }
+
+    const top = rows[0];
+    if (top && top.worth > BENCHMARK_WORTH) {
+      els.closingTitle.textContent = `Think you can beat ${money(top.worth)}?`;
+      els.closingSub.textContent = `That's ${top.host}, currently #1 on FolioWorth. Put your portfolio on the scale and find out where it lands.`;
+    } else {
+      els.closingTitle.textContent = "Think you can beat $41,925?";
+      els.closingSub.textContent = `Brittany Chiang’s portfolio sets the pace. Put yours on the scale and find out where it lands.`;
+    }
+
+    updateSamplesFromBoard(rows);
+  } catch (error) {
+    console.warn("Leaderboard load failed:", error);
+    if (!silent || !state.boardLoaded) {
+      els.boardStatus.textContent = "Could not load the leaderboard right now. Use Refresh above to retry.";
+      els.boardTotal.textContent = "Leaderboard unavailable";
+    }
+  }
+}
+
+function goToRank(rank) {
+  if (rank > 10 && !state.boardExpanded) {
+    state.boardExpanded = true;
+    renderBoardRows(state.boardRows);
+  }
+  document.getElementById("leaderboard")?.scrollIntoView({ behavior: reduceMotionQuery.matches ? "auto" : "smooth", block: "start" });
+  setTimeout(() => {
+    const target = rank <= 3
+      ? els.podium.querySelector(".podium-top")
+      : els.boardList.querySelector(`.board-row[data-rank="${rank}"]`);
+    if (target) {
+      target.classList.add("is-highlighted");
+      if (target.classList.contains("podium-top")) target.style.background = "rgba(255,212,0,0.28)";
+      setTimeout(() => {
+        target.classList.remove("is-highlighted");
+        target.style.background = "";
+      }, 2600);
+    }
+  }, reduceMotionQuery.matches ? 50 : 520);
+}
+
+async function pickRandomFromBoard() {
+  if (!state.boardLoaded || !state.boardRows.length) {
+    showToast("Loading the board — one moment…");
+    await loadBoard({ force: true });
+  }
+  if (!state.boardRows.length) {
+    showToast("No sites on the board yet. Value one first!");
+    return;
+  }
+  const pool = state.boardRows.filter((r) => r.host !== state.latest?.host);
+  const list = pool.length ? pool : state.boardRows;
+  const pick = list[Math.floor(Math.random() * list.length)];
+  setMode("solo");
+  els.urlInput.value = boardRowUrl(pick);
+  await appraise(boardRowUrl(pick));
+}
+
+/* ---------------- Location / deep links ---------------- */
+
+function handleLocation({ initial = false } = {}) {
   const params = new URLSearchParams(window.location.search);
-  const urlParam = params.get("url");
+  const url = params.get("url");
   const a = params.get("a");
   const b = params.get("b");
-
-  if (urlParam) {
-    if (state.latest && new URL(state.latest.url).hostname === urlParam.replace(/^https?:\/\//i, "").split("/")[0]) return;
-    appraise(urlParam, { push: false, scroll: true, keepInput: false });
+  if (url) {
+    appraise(url, { push: false, scroll: true, instantScroll: initial });
   } else if (a && b) {
-    runBattle(a, b, { push: false, scroll: true });
-  } else if (!popOnly && (state.latest || state.latestBattle)) {
-    els.resultSection.hidden = true;
-    state.latest = null;
-    state.latestBattle = null;
+    runBattle(a, b, { push: false, scroll: true, instantScroll: initial });
+  } else if (!initial) {
+    cancelActiveScan();
   }
 }
 
 /* ---------------- Init ---------------- */
 
 function init() {
-  mountFinishDots();
-  applyTheme(state.theme);
-  renderHeroSample(false);
+  let initialFinish = document.documentElement.dataset.initialFinish || "cadmium";
+  try {
+    initialFinish = localStorage.getItem("fw-finish") || initialFinish;
+  } catch {}
+  state.finish = normalizeFinish(initialFinish);
+  applyFinishClass(els.heroMount.querySelector(".tag-card") || document.createElement("div"), state.finish);
+  setFinish(state.finish, { persist: false });
+  paintEngravings(document, state.finish);
+  bindTiltCards(document);
+
+  try {
+    const savedTheme = localStorage.getItem("fw-theme");
+    if (savedTheme === "dark" || savedTheme === "light") applyTheme(savedTheme);
+  } catch {}
+
+  setMode("solo");
   startSampleLoop();
-  initTilt();
 
-  els.heroStage?.addEventListener("pointerenter", () => {
-    state.samplesPaused = true;
-  });
-  els.heroStage?.addEventListener("pointerleave", () => {
-    state.samplesPaused = false;
-  });
-  els.heroStage?.addEventListener("focusin", () => {
-    state.samplesPaused = true;
-  });
-  els.heroStage?.addEventListener("focusout", (e) => {
-    if (!els.heroStage.contains(e.relatedTarget)) state.samplesPaused = false;
+  document.querySelector(".brand")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    state.requestSeq += 1;
+    state.controller?.abort();
+    els.resultSection.hidden = true;
+    state.latest = null;
+    state.latestBattle = null;
+    history.pushState({}, "", "/");
+    window.scrollTo({ top: 0, behavior: reduceMotionQuery.matches ? "auto" : "smooth" });
   });
 
-  els.samplePrev?.addEventListener("click", () => stepSample(-1));
-  els.sampleNext?.addEventListener("click", () => stepSample(1));
-
-  els.themeToggle.addEventListener("click", () => {
-    applyTheme(state.theme === "dark" ? "light" : "dark");
+  els.themeToggle?.addEventListener("click", () => {
+    const isDark = document.documentElement.dataset.theme === "dark";
+    applyTheme(isDark ? "light" : "dark");
   });
 
-  $$(".mode-tab", els.modeSwitch).forEach((btn) => {
-    btn.addEventListener("click", () => setMode(btn.dataset.modeBtn));
+  const goBattle = () => {
+    setMode("battle", { focus: true });
+    document.getElementById("calculator")?.scrollIntoView({ behavior: reduceMotionQuery.matches ? "auto" : "smooth" });
+  };
+  els.headerCompare?.addEventListener("click", goBattle);
+  els.ctaChallenge?.addEventListener("click", goBattle);
+
+  els.modeTabs.forEach((tab) => {
+    tab.addEventListener("click", () => setMode(tab.dataset.modeBtn, { focus: false }));
+  });
+  els.modeSwitch?.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      const next = state.mode === "solo" ? "battle" : "solo";
+      setMode(next);
+      els.modeTabs.find((t) => t.dataset.modeBtn === next)?.focus();
+    }
   });
 
-  els.scoreForm.addEventListener("submit", (e) => {
+  els.soloForm?.addEventListener("submit", (e) => {
     e.preventDefault();
     appraise(els.urlInput.value);
   });
-
-  els.battleForm.addEventListener("submit", (e) => {
+  els.battleForm?.addEventListener("submit", (e) => {
     e.preventDefault();
     runBattle(els.battleA.value, els.battleB.value);
   });
 
-  document.addEventListener("click", (event) => {
-    const tryBtn = event.target.closest("[data-try-url]");
-    if (tryBtn) {
-      setMode("solo");
-      els.urlInput.value = tryBtn.dataset.tryUrl;
-      appraise(tryBtn.dataset.tryUrl);
-      return;
-    }
+  els.samplePrev?.addEventListener("click", () => stepSample(-1));
+  els.sampleNext?.addEventListener("click", () => stepSample(1));
+  if (els.heroStage) {
+    els.heroStage.addEventListener("pointerenter", () => (state.samplesPaused = true));
+    els.heroStage.addEventListener("pointerleave", () => (state.samplesPaused = false));
+    els.heroStage.addEventListener("focusin", () => (state.samplesPaused = true));
+    els.heroStage.addEventListener("focusout", () => (state.samplesPaused = false));
+  }
 
-    const finishBtn = event.target.closest(".finish-dot[data-finish]");
+  els.boardRefresh?.addEventListener("click", () => {
+    showToast("Refreshing the board…");
+    loadBoard({ force: true, silent: false });
+  });
+  els.boardRandom?.addEventListener("click", pickRandomFromBoard);
+  els.navRandom?.addEventListener("click", pickRandomFromBoard);
+  els.boardMore?.addEventListener("click", () => {
+    state.boardExpanded = !state.boardExpanded;
+    renderBoardRows(state.boardRows);
+  });
+
+  els.ctaSolo?.addEventListener("click", () => {
+    setMode("solo");
+    document.getElementById("calculator")?.scrollIntoView({ behavior: reduceMotionQuery.matches ? "auto" : "smooth" });
+    setTimeout(() => els.urlInput?.focus(), 350);
+  });
+
+  // Exclusive FAQ accordion + subtle open animation
+  document.querySelectorAll(".faq-list details").forEach((details) => {
+    details.addEventListener("toggle", () => {
+      if (!details.open) return;
+      document.querySelectorAll(".faq-list details").forEach((other) => {
+        if (other !== details && other.open) other.open = false;
+      });
+      const body = details.querySelector(".faq-body");
+      if (body && !reduceMotionQuery.matches) {
+        body.animate(
+          [{ opacity: 0, transform: "translateY(-5px)" }, { opacity: 1, transform: "translateY(0)" }],
+          { duration: 220, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
+        );
+      }
+    });
+  });
+
+  // Delegated clicks
+  document.addEventListener("click", (e) => {
+    if (!(e.target instanceof Element)) return;
+
+    const finishBtn = e.target.closest("[data-finish]");
     if (finishBtn) {
       setFinish(finishBtn.dataset.finish);
       return;
     }
 
-    const actionBtn = event.target.closest("[data-action]");
+    const actionBtn = e.target.closest("[data-action]");
     if (actionBtn) {
-      event.preventDefault();
-      handleResultAction(actionBtn.dataset.action, actionBtn);
+      handleAction(actionBtn.dataset.action);
       return;
     }
 
-    const appraiseLink = event.target.closest("[data-appraise-link]");
-    if (appraiseLink) {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-      event.preventDefault();
-      const rawUrl = new URL(appraiseLink.href, window.location.origin).searchParams.get("url");
-      if (rawUrl) appraise(rawUrl);
+    const tryBtn = e.target.closest("[data-try-url]");
+    if (tryBtn) {
+      const targetUrl = tryBtn.dataset.tryUrl;
+      setMode("solo");
+      els.urlInput.value = targetUrl;
+      appraise(targetUrl);
+      return;
+    }
+
+    const appraiseBtn = e.target.closest("[data-appraise-url]");
+    if (appraiseBtn) {
+      const targetUrl = appraiseBtn.dataset.appraiseUrl;
+      setMode("solo");
+      els.urlInput.value = targetUrl;
+      appraise(targetUrl);
     }
   });
 
-  $("#board-refresh")?.addEventListener("click", () => {
-    loadBoard();
-    showToast("Refreshing the leaderboard…");
+  // Result retry form (delegated submit)
+  document.addEventListener("submit", (e) => {
+    if (e.target?.id === "result-retry-form") {
+      e.preventDefault();
+      const val = document.getElementById("result-retry-input")?.value || "";
+      els.urlInput.value = val;
+      appraise(val);
+    }
   });
 
-  els.boardMore?.addEventListener("click", () => {
-    state.boardExpanded = !state.boardExpanded;
-    renderBoardRows();
-  });
-
-  $("#header-random")?.addEventListener("click", pickRandomFromBoard);
-
-  $("#cta-solo")?.addEventListener("click", () => {
-    setMode("solo");
-    document.querySelector("#calculator").scrollIntoView({ behavior: reduceMotionQuery.matches ? "auto" : "smooth" });
-    setTimeout(() => els.urlInput.focus(), 300);
-  });
-  $("#cta-challenge")?.addEventListener("click", () => startChallenge(state.latest?.url || ""));
-
-  // Accessible exclusive FAQ accordion
-  $$(".faq-trigger").forEach((trigger) => {
-    trigger.addEventListener("click", () => {
-      const item = trigger.closest(".faq-item");
-      const willOpen = !item.classList.contains("is-open");
-      $$(".faq-item").forEach((other) => {
-        other.classList.remove("is-open");
-        $(".faq-trigger", other)?.setAttribute("aria-expanded", "false");
-      });
-      if (willOpen) {
-        item.classList.add("is-open");
-        trigger.setAttribute("aria-expanded", "true");
-      }
-    });
-  });
-
-  // Remove broken favicon images so monogram fallback shows cleanly
+  // Broken external favicon images reveal monogram underneath
   document.addEventListener(
     "error",
-    (event) => {
-      const img = event.target;
-      if (img?.tagName === "IMG" && img.closest(".site-ava")) img.remove();
+    (e) => {
+      if (e.target instanceof HTMLImageElement) e.target.remove();
     },
     true
   );
 
-  window.addEventListener("popstate", () => handleLocation(false));
+  window.addEventListener("popstate", () => handleLocation({ initial: false }));
 
-  loadBoard();
-  handleLocation(true);
+  loadBoard({ silent: true });
+  handleLocation({ initial: true });
 }
 
 init();

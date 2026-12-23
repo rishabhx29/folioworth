@@ -1,471 +1,329 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FolioWorth — How much is your portfolio worth?</title>
-    <meta
-      name="description"
-      content="Paste a portfolio URL and get a playful dollar figure, a tier, badges, and a collectible share card. Fixed rules, no sign-up, same page same price."
-    />
-    <meta name="theme-color" content="#F5F7FF" />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="FolioWorth" />
-    <meta property="og:url" content="https://folioworth.pages.dev/" />
-    <meta property="og:title" content="FolioWorth — How much is your portfolio worth?" />
-    <meta
-      property="og:description"
-      content="Paste your portfolio URL, get a playful price, and find out what percentage of Brittany Chiang you are."
-    />
-    <meta property="og:image" content="https://folioworth.pages.dev/og.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="FolioWorth — How much is your portfolio worth?" />
-    <meta name="twitter:description" content="One URL in, one absurdly specific dollar figure out. What's your portfolio worth?" />
-    <meta name="twitter:image" content="https://folioworth.pages.dev/og.png" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="/styles.css" />
+    <meta name="description" content="Paste a portfolio link. Get a price tag, a tier, and a card to argue about. Fixed rules, same page same price, no sign-up.">
+    <meta name="theme-color" content="#FFD400">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="canonical" href="https://folioworth.pages.dev/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="FolioWorth">
+    <meta property="og:title" content="FolioWorth — How much is your portfolio worth?">
+    <meta property="og:description" content="Put your portfolio on the scale. Fixed math, real tiers, and a share card worth arguing about.">
+    <meta property="og:url" content="https://folioworth.pages.dev/">
+    <meta property="og:image" content="https://folioworth.pages.dev/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="FolioWorth — How much is your portfolio worth?">
+    <meta name="twitter:description" content="Paste a portfolio link. Get a price tag, a tier, and a card to argue about.">
+    <meta name="twitter:image" content="https://folioworth.pages.dev/og.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
     <script>
       (function () {
         try {
           var t = localStorage.getItem("fw-theme");
           if (t === "dark" || t === "light") document.documentElement.dataset.theme = t;
           var f = localStorage.getItem("fw-finish");
-          if (["link", "ink", "holo", "paper"].indexOf(f) !== -1) document.documentElement.dataset.finish = f;
+          var map = { link: "cadmium", ink: "graphite", holo: "alloy", paper: "porcelain" };
+          if (f) document.documentElement.dataset.initialFinish = map[f] || f;
         } catch (e) {}
       })();
     </script>
   </head>
   <body>
-    <a class="skip-link" href="#score-form">Skip to calculator</a>
+    <a class="skip-link" href="#calculator">Skip to calculator</a>
 
-    <header class="site-header" id="top">
-      <div class="header-inner">
+    <header class="site-header">
+      <div class="shell header-inner">
         <a class="brand" href="/" aria-label="FolioWorth home">
-          <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <rect width="32" height="32" rx="9" fill="#2242FF" />
-            <path d="M10.2 7.6 23.6 16.7l-5.9 1.3 3.4 5.9-2.7 1.55-3.4-5.9-4.9 4.05Z" fill="#fff" />
-            <circle cx="23.4" cy="8.4" r="2.5" fill="#FFB020" />
-          </svg>
+          <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor" class="brand-bg"/><path d="M9.5 7.5 23.5 17.2h-6.2l3.1 6.4-2.9 1.4-3.1-6.5-4.9 5.4V7.5Z" fill="#FFD400"/></svg>
           <span>FolioWorth</span>
         </a>
-
-        <nav class="main-nav" aria-label="Sections">
-          <a href="#calculator">Calculator</a>
+        <nav class="main-nav" aria-label="Main navigation">
           <a href="#leaderboard">Leaderboard</a>
-          <a href="#formula">Formula</a>
+          <a href="#formula">How it works</a>
+          <button type="button" class="nav-btn-link" id="nav-random">Surprise me</button>
         </nav>
-
         <div class="header-actions">
-          <button type="button" class="pill-btn ghost-pill surprise-btn" id="header-random" title="Appraise a random portfolio from the board">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/></svg>
-            <span>Surprise me</span>
+          <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch to dark theme">
+            <svg class="icon-sun ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+            <svg class="icon-moon ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg>
           </button>
-          <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch to dark mode" title="Toggle theme">
-            <svg class="ic icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-            <svg class="ic icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg>
+          <button type="button" class="btn btn-dark btn-sm" id="header-compare">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 3 13 13M14 19l3-3M3 3l2 7 5-5-7-2ZM21 3l-13 13M10 19l-3-3M21 3l-2 7-5-5 7-2Z"/></svg>
+            <span>Compare sites</span>
           </button>
-          <a class="icon-btn github-btn" href="https://github.com/rishabhx29/folioworth" target="_blank" rel="noopener noreferrer" aria-label="FolioWorth on GitHub" title="Open source on GitHub">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3.28-.36 6.72-1.61 6.72-7.25A5.65 5.65 0 0 0 19.22 3.3 5.27 5.27 0 0 0 19.07 0S17.9-.37 15 1.48a13.38 13.38 0 0 0-7 0C5.1.37 3.93 0 3.93 0a5.27 5.27 0 0 0-.15 3.3 5.65 5.65 0 0 0-1.5 7.95c0 5.63 3.44 6.88 6.72 7.25A4.8 4.8 0 0 0 8 18v4"/><path d="M8 19c-3 .92-3-1.5-4.2-2"/></svg>
-          </a>
         </div>
       </div>
     </header>
 
-    <main class="page-shell">
-      <section class="hero" id="calculator">
-        <div class="hero-copy">
-          <div class="eyebrow-pill">
-            <span class="live-dot" aria-hidden="true"></span>
-            <span>The appraisal desk for personal websites</span>
+    <main>
+      <section class="hero" id="calculator" aria-labelledby="hero-title">
+        <div class="shell hero-shell">
+          <div class="hero-stage">
+            <div class="hero-tag-mount" id="hero-card-mount">
+              <article class="tag-card finish-cadmium is-hero-tag" data-tilt-card data-host="brittanychiang.com" data-price-size="md" data-finish-card aria-label="brittanychiang.com portfolio worth $41,925, Studio">
+      <div class="tag-bevel" aria-hidden="true"></div>
+      <div class="tag-inner">
+        <div class="tag-copy">
+          <div class="tag-head">
+            <span class="ava tag-ava" aria-hidden="true"><b>B</b><img src="https://www.google.com/s2/favicons?domain=brittanychiang.com&sz=64" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>
+            <span class="tag-host" title="brittanychiang.com">brittanychiang.com</span>
+            
+          </div>
+          <div class="tag-value">
+            <p class="tag-kicker">Portfolio worth</p>
+            <p class="tag-worth" data-count-to="41925">$41,925</p>
+            <p class="tag-tier">Studio</p>
+            <p class="tag-bench">100% of Brittany Chiang</p>
+          </div>
+          <div class="tag-foot">
+            <svg class="brand-mark tag-brand-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#111111"/><path d="M9.5 7.5 23.5 17.2h-6.2l3.1 6.4-2.9 1.4-3.1-6.5-4.9 5.4V7.5Z" fill="#FFD400"/></svg>
+            <span>FolioWorth</span>
+            <span class="tag-foot-dot" aria-hidden="true"></span>
+            <span class="tag-foot-serial">FW-HMST7</span>
+          </div>
+        </div>
+        <div class="tag-art" aria-hidden="true">
+          <canvas class="tag-engrave" data-engrave="brittanychiang.com" width="640" height="640"></canvas>
+          <svg class="tag-emblem" viewBox="-58 -40 200 228" aria-hidden="true" focusable="false"><polygon class="ce-side" points="10.4,17.6 10.4,145.6 40.4,117.6 60.4,159.6 82.4,147.6 62.4,105.6 100.4,105.6"/><polygon class="ce-side" points="9.1,15.400000000000002 9.1,143.4 39.1,115.4 59.1,157.4 81.1,145.4 61.1,103.4 99.1,103.4"/><polygon class="ce-side" points="7.800000000000001,13.200000000000001 7.800000000000001,141.2 37.8,113.2 57.8,155.2 79.8,143.2 59.8,101.2 97.8,101.2"/><polygon class="ce-side" points="6.5,11 6.5,139 36.5,111 56.5,153 78.5,141 58.5,99 96.5,99"/><polygon class="ce-side" points="5.2,8.8 5.2,136.8 35.2,108.8 55.2,150.8 77.2,138.8 57.2,96.8 95.2,96.8"/><polygon class="ce-side" points="3.9000000000000004,6.6000000000000005 3.9000000000000004,134.6 33.9,106.6 53.9,148.6 75.9,136.6 55.9,94.6 93.9,94.6"/><polygon class="ce-side" points="2.6,4.4 2.6,132.4 32.6,104.4 52.6,146.4 74.6,134.4 54.6,92.4 92.6,92.4"/><polygon class="ce-side" points="1.3,2.2 1.3,130.2 31.3,102.2 51.3,144.2 73.3,132.2 53.3,90.2 91.3,90.2"/><polygon class="ce-front" points="0,0 0,128 30,100 50,142 72,130 52,88 90,88" stroke-width="2" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+      <div class="tag-scanline" aria-hidden="true"></div>
+    </article>
+            </div>
+            <div class="stage-controls">
+              <div class="material-group" role="group" aria-label="Card finish">
+                <span class="material-label" id="finish-label">Cadmium</span>
+                <span class="finish-dots" data-finish-dots>
+                  <button type="button" class="swatch swatch-cadmium is-active" data-finish="cadmium" aria-label="Cadmium yellow finish" aria-pressed="true"></button>
+                  <button type="button" class="swatch swatch-graphite" data-finish="graphite" aria-label="Graphite black finish" aria-pressed="false"></button>
+                  <button type="button" class="swatch swatch-alloy" data-finish="alloy" aria-label="Raw alloy finish" aria-pressed="false"></button>
+                  <button type="button" class="swatch swatch-porcelain" data-finish="porcelain" aria-label="Porcelain white finish" aria-pressed="false"></button>
+                </span>
+              </div>
+              <div class="sample-pager" aria-label="Featured samples">
+                <button type="button" class="pager-btn" id="sample-prev" aria-label="Previous sample">
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+                </button>
+                <span class="sample-count" id="sample-count">1 / 1</span>
+                <button type="button" class="pager-btn" id="sample-next" aria-label="Next sample">
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
+                </button>
+              </div>
+            </div>
           </div>
 
-          <h1>How much is your portfolio <span class="accent-word">worth?</span></h1>
+          <h1 id="hero-title">How much is your portfolio <span class="hl-word">worth?</span></h1>
+          <p class="hero-lede">Paste a link. Get a price tag, a tier, and a card to argue about.</p>
 
-          <p class="hero-lede">
-            Drop in a URL. We read the public page, price the craft, the work, and the words, and print you a collectible card with a completely serious-looking number.
-          </p>
-
-          <div class="lookup-card" id="lookup-card">
-            <div class="mode-switch" role="tablist" aria-label="Calculator mode" data-mode="solo">
+          <div class="lookup-block">
+            <div class="mode-switch" role="tablist" aria-label="Lookup mode" data-mode="solo">
               <span class="seg-thumb" aria-hidden="true"></span>
-              <button type="button" role="tab" aria-selected="true" class="mode-tab is-active" data-mode-btn="solo" aria-controls="solo-panel">
-                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+              <button type="button" class="seg-tab is-active" role="tab" id="tab-solo" aria-selected="true" data-mode-btn="solo">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-.9.9"/><path d="M14 10a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l.9-.9"/></svg>
                 <span>Solo</span>
               </button>
-              <button type="button" role="tab" aria-selected="false" class="mode-tab" data-mode-btn="battle" aria-controls="battle-panel">
-                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 17.5-11-11L2 3l3.5 1.5 11 11"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="m14.5 6.5 5-5L22 3l-1.5 3.5"/><path d="m5 19 2 2"/></svg>
+              <button type="button" class="seg-tab" role="tab" id="tab-battle" aria-selected="false" data-mode-btn="battle">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 3 13 13M14 19l3-3M3 3l2 7 5-5-7-2ZM21 3l-13 13M10 19l-3-3M21 3l-2 7-5-5 7-2Z"/></svg>
                 <span>Battle</span>
               </button>
             </div>
 
-            <div id="solo-panel" role="tabpanel">
-              <form id="score-form" class="solo-form" novalidate>
-                <label class="sr-only" for="url">Portfolio URL</label>
-                <div class="input-shell">
-                  <svg class="ic input-lead" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18Z"/></svg>
-                  <input
-                    id="url"
-                    name="url"
-                    type="text"
-                    inputmode="url"
-                    autocomplete="url"
-                    autocapitalize="off"
-                    spellcheck="false"
-                    placeholder="yourname.com"
-                    required
-                  />
-                  <button type="submit" class="primary-btn submit-btn" id="score-submit">
-                    <span>Value my site</span>
-                    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
-                  </button>
-                </div>
-              </form>
-            </div>
+            <form id="solo-panel" class="lookup-bar" autocomplete="off" aria-label="Portfolio valuation">
+              <svg class="ic bar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-.9.9"/><path d="M14 10a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l.9-.9"/></svg>
+              <input id="url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste your portfolio URL" aria-label="Portfolio URL">
+              <button type="submit" class="btn btn-accent lookup-submit" id="score-submit">Calculate</button>
+            </form>
 
-            <div id="battle-panel" role="tabpanel" hidden>
-              <form id="battle-form" class="battle-form" novalidate>
-                <div class="battle-inputs">
-                  <div class="battle-field">
-                    <label class="sr-only" for="battle-a">First portfolio URL</label>
-                    <input id="battle-a" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="your-site.com" required />
-                  </div>
-                  <span class="vs-badge" aria-hidden="true">VS</span>
-                  <div class="battle-field">
-                    <label class="sr-only" for="battle-b">Second portfolio URL</label>
-                    <input id="battle-b" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="their-site.com" required />
-                  </div>
-                </div>
-                <button type="submit" class="primary-btn battle-submit-btn">
-                  <span>Settle the score</span>
-                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 17.5-11-11L2 3l3.5 1.5 11 11"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="m14.5 6.5 5-5L22 3l-1.5 3.5"/><path d="m5 19 2 2"/></svg>
-                </button>
-              </form>
-            </div>
+            <form id="battle-panel" class="lookup-bar lookup-battle" hidden autocomplete="off" aria-label="Portfolio battle">
+              <input id="battle-a" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Your site" aria-label="First portfolio URL">
+              <span class="vs-sep" aria-hidden="true">vs</span>
+              <input id="battle-b" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Opponent's site" aria-label="Second portfolio URL">
+              <button type="submit" class="btn btn-accent lookup-submit" id="battle-submit">Compare</button>
+            </form>
 
             <div class="try-row">
-              <span class="try-label">Try</span>
-              <div class="try-chips">
-                <button type="button" class="try-chip" data-try-url="https://brittanychiang.com">
-                  <span class="site-ava ava-xs" style="--ava-hue:228"><b aria-hidden="true">B</b><img src="https://www.google.com/s2/favicons?domain=brittanychiang.com&amp;sz=64" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></span>
-                  <span>Brittany</span>
-                </button>
-                <button type="button" class="try-chip" data-try-url="https://leerob.com">
-                  <span class="site-ava ava-xs" style="--ava-hue:197"><b aria-hidden="true">L</b><img src="https://www.google.com/s2/favicons?domain=leerob.com&amp;sz=64" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></span>
-                  <span>Lee</span>
-                </button>
-                <button type="button" class="try-chip" data-try-url="https://rauno.me">
-                  <span class="site-ava ava-xs" style="--ava-hue:16"><b aria-hidden="true">R</b><img src="https://www.google.com/s2/favicons?domain=rauno.me&amp;sz=64" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></span>
-                  <span>Rauno</span>
-                </button>
-                <button type="button" class="try-chip" data-try-url="https://paco.me">
-                  <span class="site-ava ava-xs" style="--ava-hue:268"><b aria-hidden="true">P</b><img src="https://www.google.com/s2/favicons?domain=paco.me&amp;sz=64" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></span>
-                  <span>Paco</span>
-                </button>
-              </div>
+              <span class="try-prefix">Try</span>
+              <button type="button" class="try-link" data-try-url="https://brittanychiang.com">brittanychiang.com</button>
+              <button type="button" class="try-link" data-try-url="https://leerob.com">leerob.com</button>
+              <button type="button" class="try-link" data-try-url="https://rauno.me">rauno.me</button>
+              <button type="button" class="try-link" data-try-url="https://paco.me">paco.me</button>
             </div>
-          </div>
-
-          <div class="lookup-meta">
-            <p class="lookup-status" id="lookup-status" role="status" aria-live="polite"></p>
-            <p class="trust-note">
-              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
-              Free, no login, cached 24h. Same page always gets the same price.
-            </p>
+            <p id="lookup-status" class="lookup-status" role="status" aria-live="polite"></p>
           </div>
         </div>
+      </section>
 
-        <div class="hero-stage">
-          <div class="stage-aura aura-one" aria-hidden="true"></div>
-          <div class="stage-aura aura-two" aria-hidden="true"></div>
-          <div class="stage-dots" aria-hidden="true"></div>
+      <section id="result-section" class="result-section" hidden aria-label="Valuation result">
+        <div class="shell result-shell" id="result-content"></div>
+      </section>
 
-          <div class="rotating-seal" aria-hidden="true">
-            <svg viewBox="0 0 120 120" class="seal-ring">
-              <defs>
-                <path id="sealCircle" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0" />
-              </defs>
-              <circle cx="60" cy="60" r="57" class="seal-bg" />
-              <text class="seal-text"><textPath href="#sealCircle" startOffset="0" textLength="274" lengthAdjust="spacing">FOLIOWORTH • SILLY MATH • </textPath></text>
-            </svg>
-            <svg viewBox="0 0 32 32" class="seal-center"><path d="M10.2 7.6 23.6 16.7l-5.9 1.3 3.4 5.9-2.7 1.55-3.4-5.9-4.9 4.05Z" fill="currentColor"/></svg>
+      <section id="leaderboard" class="leaderboard-section" aria-labelledby="board-title">
+        <div class="shell board-shell">
+          <div class="board-head">
+            <h2 id="board-title">Leaderboard</h2>
+            <p>Top portfolios by price. Every lookup joins the board.</p>
           </div>
 
-          <div class="hero-card-tilt" id="hero-card-tilt">
-            <div class="hero-card-mount" id="hero-card-mount">
-              <article class="fw-card finish-link" data-host="brittanychiang.com" data-tier="Studio" style="--tier-accent:#2242FF;--seed-hue:79">
-                <div class="fw-card-surface" aria-hidden="true"></div>
-                <div class="fw-card-grid" aria-hidden="true"></div>
-                <div class="fw-card-glare" aria-hidden="true"></div>
-                <div class="fw-card-inner">
-                  <div class="fw-col-info">
-                    <div class="fw-topline">
-                      <span class="fw-serial">NO. FW-ZBX1C</span>
-                      <svg viewBox="0 0 36 28" class="emv-chip" aria-hidden="true"><rect x="0.75" y="0.75" width="34.5" height="26.5" rx="5" fill="#E7BC62" stroke="rgba(0,0,0,.2)"/><path d="M12 1v26M24 1v26M1 9.5h11M24 9.5h11M1 18.5h11M24 18.5h11" stroke="rgba(0,0,0,.25)" stroke-width="1.2" fill="none"/></svg>
-                    </div>
-                    <div class="fw-owner">
-                      <span class="site-ava ava-md" style="--ava-hue:228"><b aria-hidden="true">B</b><img src="https://www.google.com/s2/favicons?domain=brittanychiang.com&amp;sz=64" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></span>
-                      <a class="fw-host" href="https://brittanychiang.com" target="_blank" rel="noopener noreferrer">brittanychiang.com</a>
-                    </div>
-                    <p class="fw-kicker">Portfolio worth</p>
-                    <p class="fw-worth">$41,925</p>
-                    <div class="fw-meta-row">
-                      <span class="tier-pill" style="--tier-color:#2242FF;--tier-ink:#1B35D6;--tier-soft:#E9EEFF">
-                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/></svg>
-                        <span>Studio</span>
-                      </span>
-                      <span class="card-rank card-grade">Grade S4</span>
-                    </div>
-                    <div class="fw-bench">
-                      <div class="fw-bench-track"><span style="width:100%"></span></div>
-                      <p><strong>100%</strong> of Brittany Chiang</p>
-                    </div>
-                    <div class="fw-foot">
-                      <span class="fw-brand">
-                        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#2242FF"/><path d="M10.2 7.6 23.6 16.7l-5.9 1.3 3.4 5.9-2.7 1.55-3.4-5.9-4.9 4.05Z" fill="#fff"/><circle cx="23.4" cy="8.4" r="2.5" fill="#FFB020"/></svg>
-                        <b>FolioWorth</b>
-                      </span>
-                      <span class="fw-domain">folioworth.pages.dev</span>
-                    </div>
-                  </div>
-                  <div class="fw-col-art">
-                    <div class="card-art" style="--tier-accent:#2242FF;--seed-hue:79">
-                      <div class="art-orbit" aria-hidden="true"></div>
-                      <div class="mini-browser">
-                        <div class="mb-bar"><span class="mb-dots"><i></i><i></i><i></i></span><span class="mb-url">brittanychiang.com</span></div>
-                        <div class="mb-body">
-                          <div class="mb-hero"><div class="mb-portrait"><span></span></div><div class="mb-copy"><i class="l1"></i><i class="l2"></i><i class="l3"></i></div></div>
-                          <div class="mb-grid"><i></i><i></i><i></i><i></i></div>
-                        </div>
-                      </div>
-                      <span class="art-seal" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/></svg></span>
-                      <div class="m-cursor mc-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 3 20 11.5l-7.4 1.6 4.2 7.4-3.4 1.9-4.2-7.4L4 20V3Z" fill="#2242FF" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg><span>you</span></div>
-                      <div class="m-cursor mc-2" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 3 20 11.5l-7.4 1.6 4.2 7.4-3.4 1.9-4.2-7.4L4 20V3Z" fill="#F43F5E" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg><span>client</span></div>
-                      <div class="m-cursor mc-3" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 3 20 11.5l-7.4 1.6 4.2 7.4-3.4 1.9-4.2-7.4L4 20V3Z" fill="#0EA5E9" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg><span>cofounder</span></div>
-                    </div>
-                  </div>
-                </div>
-              </article>
-            </div>
-          </div>
-
-          <div class="stage-controls">
-            <div class="finish-switch" role="group" aria-label="Card finish">
-              <span class="finish-caption">Finish <strong id="finish-label">Link Blue</strong></span>
-              <div class="finish-dots" data-finish-dots></div>
-            </div>
-            <div class="sample-pager" aria-label="Preview sample cards">
-              <button type="button" class="icon-btn sm-icon" id="sample-prev" aria-label="Previous sample card" title="Previous sample">
-                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg>
+          <div class="board-bar">
+            <span class="board-total" id="board-total">Loading the board…</span>
+            <div class="board-tools">
+              <button type="button" class="text-btn" id="board-random">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3.5c4.5 0 6.5 10 11 10H21"/><path d="m18 14 3 3-3 3"/><path d="M3 17h3.5c1.8 0 3.2-1.6 4.5-3.5M13 10.5c1.3-1.9 2.7-3.5 4.5-3.5H21"/><path d="m18 4 3 3-3 3"/></svg>
+                <span>Surprise me</span>
               </button>
-              <span class="sample-count" id="sample-count">1 / 4</span>
-              <button type="button" class="icon-btn sm-icon" id="sample-next" aria-label="Next sample card" title="Next sample">
-                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+              <button type="button" class="text-btn" id="board-refresh">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3M20 19v-4h-4"/></svg>
+                <span>Refresh</span>
               </button>
             </div>
           </div>
-        </div>
-      </section>
 
-      <section class="tier-strip" aria-label="The six worth tiers">
-        <div class="tier-step" style="--tier-color:#EA580C"><span class="ts-dot"></span><strong>Sketch</strong><span>Under $14k</span></div>
-        <div class="tier-step" style="--tier-color:#7C3AED"><span class="ts-dot"></span><strong>Side project</strong><span>$14k+</span></div>
-        <div class="tier-step" style="--tier-color:#0284C7"><span class="ts-dot"></span><strong>Hireable</strong><span>$28k+</span></div>
-        <div class="tier-step is-highlight" style="--tier-color:#2242FF"><span class="ts-dot"></span><strong>Studio</strong><span>$40k+</span></div>
-        <div class="tier-step" style="--tier-color:#D97706"><span class="ts-dot"></span><strong>Signature</strong><span>$50k+</span></div>
-        <div class="tier-step" style="--tier-color:#C026D3"><span class="ts-dot"></span><strong>Canon</strong><span>$60k+</span></div>
-      </section>
+          <div id="podium" class="podium" aria-label="Top three portfolios">
+            <div class="podium-skeleton"></div>
+            <div class="podium-skeleton is-mid"></div>
+            <div class="podium-skeleton"></div>
+          </div>
 
-      <section class="result-section" id="result-section" aria-label="Appraisal result" hidden>
-        <div id="result-content"></div>
-      </section>
-
-      <section class="board-section" id="leaderboard">
-        <div class="section-head">
-          <div class="section-title-wrap">
-            <span class="title-icon" aria-hidden="true">
-              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v6a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v2a3 3 0 0 0 3 3"/><path d="M17 6h3v2a3 3 0 0 1-3 3"/></svg>
-            </span>
-            <div>
-              <h2>Leaderboard</h2>
-              <p>Real portfolios priced by the same rules. Click any entry to inspect its number.</p>
+          <div class="board-table">
+            <div class="board-cols" aria-hidden="true">
+              <span>Rank</span>
+              <span>Portfolio</span>
+              <span class="col-tier">Tier</span>
+              <span class="col-worth">Worth</span>
             </div>
+            <ol id="board-list" class="board-list"></ol>
           </div>
-          <div class="board-actions">
-            <button type="button" class="pill-btn subtle-pill" id="board-refresh" title="Refresh leaderboard">
-              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.34 5.66"/><path d="M20 4v7h-7"/></svg>
-              <span>Refresh</span>
-            </button>
+
+          <p id="board-status" class="board-status" role="status"></p>
+          <div class="board-more-wrap">
+            <button type="button" class="btn btn-outline" id="board-more" hidden>Show full leaderboard</button>
           </div>
-        </div>
-
-        <div class="podium" id="podium" aria-label="Top three portfolios">
-          <div class="podium-skeleton"></div>
-          <div class="podium-skeleton is-tall"></div>
-          <div class="podium-skeleton"></div>
-        </div>
-
-        <div class="board-table-wrap">
-          <div class="board-table-head" aria-hidden="true">
-            <span>Rank</span>
-            <span>Portfolio</span>
-            <span class="th-tier">Tier</span>
-            <span class="th-worth">Worth</span>
-            <span></span>
-          </div>
-          <ol class="board-list" id="board-list"></ol>
-        </div>
-
-        <div class="board-footer">
-          <p id="board-status" class="board-status" role="status" aria-live="polite">Loading the board…</p>
-          <button type="button" class="pill-btn subtle-pill" id="board-more" hidden>Show full board</button>
         </div>
       </section>
 
-      <section class="about-section" id="formula">
-        <div class="about-left">
-          <p class="small-kicker">Open book</p>
-          <h2>Silly math.<br />Honest rules.</h2>
-          <p class="about-lede">
-            FolioWorth is a free toy that puts a dollar figure on a public portfolio page. No AI mood swings, no page-speed stopwatch, no login. Just published rules applied to your HTML.
-          </p>
+      <section id="formula" class="formula-section" aria-labelledby="formula-title">
+        <div class="shell formula-grid">
+          <div class="formula-left">
+            <h2 id="formula-title">How it works</h2>
+            <p>We fetch your homepage once, read what is actually in the HTML, and run a fixed formula on it. No AI judge, no Lighthouse score, no randomness. Two people entering the same URL get the same number.</p>
+            <p>The scale is anchored to <strong>Brittany Chiang</strong>’s portfolio at <strong>$41,925</strong>. Everything else is priced from what a page can prove about itself: real work, real writing, a custom domain, and the craft basics done properly.</p>
+            <p class="formula-fine">Lookups are cached for 24 hours, so shared links open fast and we do not hammer your server. Re-running a link never gives it a different score on the same page.</p>
+            <button type="button" class="text-link bench-link" data-try-url="https://brittanychiang.com">See the benchmark: brittanychiang.com ($41,925)</button>
 
-          <div class="benchmark-card">
-            <div class="bc-row">
-              <span class="site-ava ava-sm" style="--ava-hue:228"><b aria-hidden="true">B</b><img src="https://www.google.com/s2/favicons?domain=brittanychiang.com&amp;sz=64" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></span>
-              <div>
-                <strong>The benchmark: Brittany Chiang</strong>
-                <span>$41,925 on FolioWorth = 100%</span>
+            <h3 class="tiers-title">The six tiers</h3>
+            <ul class="tier-list">
+              <li><span>Sketch</span><span>Under $14,000</span></li>
+              <li><span>Side project</span><span>$14,000 – $27,999</span></li>
+              <li><span>Hireable</span><span>$28,000 – $39,999</span></li>
+              <li><span>Studio</span><span>$40,000 – $49,999</span></li>
+              <li><span>Signature</span><span>$50,000 – $59,999</span></li>
+              <li><span>Canon</span><span>$60,000+</span></li>
+            </ul>
+          </div>
+
+          <div class="formula-right faq-list">
+            <details class="faq-item" open>
+              <summary><span>What goes into the dollar figure?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <div class="faq-body">
+                <p>Each page starts at $4,000 and earns points from these fixed weights, each rounded to $25:</p>
+                <ul class="weight-list">
+                  <li><span>Live page</span><span>$1,500 ($200 if non-200 status)</span></li>
+                  <li><span>HTTPS</span><span>$800 ($100 without)</span></li>
+                  <li><span>Identity</span><span>Title, meta description, social image, favicon (up to $4,600)</span></li>
+                  <li><span>Craft</span><span>Viewport, single h1, custom font, image alts, canonical URL, lang (up to $7,050)</span></li>
+                  <li><span>Work shown</span><span>$7,000 when project links exist, plus link-count bonus (up to $19,000). $200 if none found.</span></li>
+                  <li><span>Writing</span><span>Square root of word count × 240 (capped at $14,000)</span></li>
+                  <li><span>Page depth</span><span>Square root of HTML bytes × 16 (capped at $8,000)</span></li>
+                  <li><span>Contact trail</span><span>GitHub ($1,400), LinkedIn ($1,200), email ($1,000)</span></li>
+                  <li><span>Custom domain</span><span>$2,800 on your own domain, $400 on a free host subdomain</span></li>
+                  <li><span>Template host</span><span>−$1,500 on shared free subdomains</span></li>
+                </ul>
               </div>
-            </div>
-            <p>Every card tells you what percentage of Brittany's site you are. Beat $41,925 and your bar turns full.</p>
-          </div>
+            </details>
 
-          <div class="about-facts">
-            <div><strong>24h</strong><span>score cache window</span></div>
-            <div><strong>$1,500</strong><span>minimum floor price</span></div>
-            <div><strong>$25</strong><span>rounding increments</span></div>
-          </div>
-        </div>
+            <details class="faq-item">
+              <summary><span>Why do thin pages lose value at the end?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <div class="faq-body">
+                <p>After adding the lines above, two multipliers apply when a page has almost nothing on it:</p>
+                <ul class="weight-list">
+                  <li><span>No project links found</span><span>Subtotal × 0.45</span></li>
+                  <li><span>Under 80 words on the page</span><span>Subtotal × 0.75</span></li>
+                </ul>
+                <p>If both are true, both apply. The result never drops below $1,500 and is rounded to the nearest $25. Pages that trigger these earn the Thin Lot badge.</p>
+              </div>
+            </details>
 
-        <div class="faq-list" id="faq-list">
-          <div class="faq-item is-open">
-            <h3><button type="button" class="faq-trigger" aria-expanded="true"><span>How is my dollar figure calculated?</span><svg class="ic chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
-            <div class="faq-panel"><div class="faq-inner">
-              <p class="faq-intro">Eleven fixed lines are added up from public HTML signals, rounded to the nearest $25, and then two multipliers can apply.</p>
-              <dl class="weights-table">
-                <div><dt>Starting value</dt><dd>$4,000 for showing up</dd></div>
-                <div><dt>Live page</dt><dd>$1,500 if 2xx/3xx, else $200</dd></div>
-                <div><dt>HTTPS</dt><dd>$800 on HTTPS, else $100</dd></div>
-                <div><dt>Identity</dt><dd>Title $1.4k (8+ chars) · Description $1.6k (40+ chars) · OG tags $1.2k · Favicon $400 (small fallback credits if missing)</dd></div>
-                <div><dt>Craft</dt><dd>Viewport $1.4k · Single H1 $1.2k ($400 if multiple) · Custom font $2k · Image alts up to $2k · Canonical $400 · lang $300</dd></div>
-                <div><dt>Work shown</dt><dd>$7,000 base plus link bonus (up to $12,000) if work/projects appear in the text, else $200</dd></div>
-                <div><dt>Writing</dt><dd>√(word count) × $240, capped at $14,000</dd></div>
-                <div><dt>Page depth</dt><dd>√(HTML bytes) × $16, capped at $8,000</dd></div>
-                <div><dt>Contact trail</dt><dd>GitHub $1,400 + LinkedIn $1,200 + email $1,000 (else $50)</dd></div>
-                <div><dt>Custom domain</dt><dd>$2,800 for a root host like you.com, else $400</dd></div>
-                <div><dt>Template host</dt><dd>−$1,500 on hosts like github.io, vercel.app, netlify.app, wix, squarespace, webflow, carrd</dd></div>
-              </dl>
-              <p class="faq-foot">Multipliers: ×0.45 if no work is found, ×0.75 if under 80 words. Floor price $1,500. Rounded to the nearest $25.</p>
-            </div></div>
-          </div>
+            <details class="faq-item">
+              <summary><span>Do badges or battles change the price?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <div class="faq-body">
+                <p>No. Badges (Custom Domain, Open Trail, Complete Card, Case Study, Catalog Ready, and Thin Lot) are for bragging rights only and never move the dollar figure.</p>
+                <p>Battles run the exact same formula on two URLs and compare the results. If the numbers match, the battle is a draw. Both entries still count toward the public leaderboard.</p>
+              </div>
+            </details>
 
-          <div class="faq-item">
-            <h3><button type="button" class="faq-trigger" aria-expanded="false"><span>What do the six tiers mean?</span><svg class="ic chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
-            <div class="faq-panel"><div class="faq-inner">
-              <ul class="tier-faq-list">
-                <li style="--tier-color:#EA580C"><span class="ts-dot"></span><strong>Sketch</strong><span>Below $14,000 · A sketch with a URL.</span></li>
-                <li style="--tier-color:#7C3AED"><span class="ts-dot"></span><strong>Side project</strong><span>$14,000+ · Built on a weekend, full of promise.</span></li>
-                <li style="--tier-color:#0284C7"><span class="ts-dot"></span><strong>Hireable</strong><span>$28,000+ · Recruiter-bookmark territory.</span></li>
-                <li style="--tier-color:#2242FF"><span class="ts-dot"></span><strong>Studio</strong><span>$40,000+ · Sharp structure, real work.</span></li>
-                <li style="--tier-color:#D97706"><span class="ts-dot"></span><strong>Signature</strong><span>$50,000+ · Unmistakably yours.</span></li>
-                <li style="--tier-color:#C026D3"><span class="ts-dot"></span><strong>Canon</strong><span>$60,000+ · Part of the personal-web canon.</span></li>
-              </ul>
-            </div></div>
-          </div>
+            <details class="faq-item">
+              <summary><span>What if a site blocks fetching or uses client-side rendering?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <div class="faq-body">
+                <p>Our server fetches raw HTML, so a JavaScript-only page that renders nothing until client scripts run may look sparse to the formula. Most static sites, Next.js, Astro, Hugo, and plain HTML portfolios render plenty on the server.</p>
+                <p>If a page cannot be reached or returns an error, we still score what came back and note it in the breakdown rather than inventing a number.</p>
+              </div>
+            </details>
 
-          <div class="faq-item">
-            <h3><button type="button" class="faq-trigger" aria-expanded="false"><span>How do awards work? Do they raise my score?</span><svg class="ic chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
-            <div class="faq-panel"><div class="faq-inner">
-              <p class="faq-intro">Awards sit on your shelf for bragging rights — they never change the dollar figure.</p>
-              <ul class="award-faq-list">
-                <li><strong>Custom Domain</strong><span>Served from a two-label root domain like you.com.</span></li>
-                <li><strong>Open Trail</strong><span>Links out to a GitHub profile or repo.</span></li>
-                <li><strong>Complete Card</strong><span>Has OG tags, a favicon, and a 40+ character description.</span></li>
-                <li><strong>Case Study</strong><span>Shows work and has at least 400 words on the page.</span></li>
-                <li><strong>Catalog Ready</strong><span>Viewport tag, one H1, and a title of 8+ characters.</span></li>
-                <li><strong>Thin Lot</strong><span>Light on projects or words. An invitation to write more, not a life sentence.</span></li>
-              </ul>
-            </div></div>
-          </div>
+            <details class="faq-item">
+              <summary><span>Why does a repeat lookup load instantly?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <div class="faq-body">
+                <p>Each scored URL is cached on Cloudflare KV for 24 hours, and the leaderboard is stored alongside it. A cached score returns the exact saved breakdown and worth, so sharing your link never shows a friend a different price.</p>
+              </div>
+            </details>
 
-          <div class="faq-item">
-            <h3><button type="button" class="faq-trigger" aria-expanded="false"><span>I updated my site. Why is my price the same?</span><svg class="ic chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
-            <div class="faq-panel"><div class="faq-inner">
-              <p class="faq-intro">Successful scores are cached for 24 hours so refreshing ten times does not hammer your server — and so you never get a different number for the same page.</p>
-              <p class="faq-intro">If your page fails to return a 2xx/3xx status, that result is not cached or placed on the board. Response time is never part of the formula.</p>
-            </div></div>
-          </div>
-
-          <div class="faq-item">
-            <h3><button type="button" class="faq-trigger" aria-expanded="false"><span>Do you run Lighthouse, AI, or analytics on my site?</span><svg class="ic chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
-            <div class="faq-panel"><div class="faq-inner">
-              <p class="faq-intro">None of those. Our Cloudflare Pages function fetches your public HTML once, checks the published signals above, and returns a JSON score. No JavaScript execution, no cookies set on you, and no account needed.</p>
-            </div></div>
-          </div>
-
-          <div class="faq-item">
-            <h3><button type="button" class="faq-trigger" aria-expanded="false"><span>Can I list my portfolio on eBay for this much?</span><svg class="ic chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
-            <div class="faq-panel"><div class="faq-inner">
-              <p class="faq-intro">Please don't. This is a toy score in US dollars made for sharing and friendly rivalry, not a financial appraisal or hiring advice. The real value of a good portfolio is the person who made it.</p>
-            </div></div>
+            <details class="faq-item">
+              <summary><span>Is this a real financial appraisal?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <div class="faq-body">
+                <p>Not even close. It is a playful, deterministic rubric for portfolio craft. Use it to find out what your homepage proves at a glance, steal ideas from higher-ranked portfolios, and argue with your friends on X. Do not list yourself on eBay with it.</p>
+              </div>
+            </details>
           </div>
         </div>
       </section>
 
-      <section class="cta-banner" aria-label="Try FolioWorth">
-        <div class="cta-pattern" aria-hidden="true"></div>
-        <div class="cta-copy">
-          <h2>Can you beat $41,925?</h2>
-          <p>That's what Brittany Chiang's site is worth here. One URL to test yourself — then post your card and dare a friend.</p>
-        </div>
-        <div class="cta-actions">
-          <button type="button" class="light-btn" id="cta-solo">Value my site</button>
-          <button type="button" class="outline-light-btn" id="cta-challenge">Challenge a friend</button>
+      <section class="closing-band" aria-labelledby="closing-title">
+        <div class="shell closing-inner">
+          <h2 id="closing-title">Think you can beat $41,925?</h2>
+          <p id="closing-sub">Brittany Chiang’s portfolio sets the pace. Put yours on the scale and find out where it lands.</p>
+          <div class="closing-actions">
+            <button type="button" class="btn btn-dark btn-lg" id="cta-solo">Value my portfolio</button>
+            <button type="button" class="closing-link" id="cta-challenge">Compare two sites</button>
+          </div>
         </div>
       </section>
     </main>
 
     <footer class="site-footer">
-      <div class="footer-top">
-        <div class="footer-built">
-          <p>Built by <a href="https://github.com/rishabhx29" target="_blank" rel="noopener noreferrer">rishabhx29 <span aria-hidden="true">↗</span></a></p>
-          <span>Just for fun, using public page signals.</span>
+      <div class="shell">
+        <div class="footer-top">
+          <p class="footer-built">Built by <a href="https://github.com/rishabhx29" target="_blank" rel="noopener noreferrer">rishabhx29 ↗</a></p>
+          <nav class="footer-links" aria-label="Footer links">
+            <a href="#calculator">Calculator</a>
+            <a href="#leaderboard">Leaderboard</a>
+            <a href="#formula">Formula</a>
+            <a href="https://github.com/rishabhx29/folioworth" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          </nav>
         </div>
-        <nav class="footer-links" aria-label="Footer">
-          <a href="#calculator">Calculator</a>
-          <a href="#leaderboard">Leaderboard</a>
-          <a href="#formula">Formula</a>
-          <a href="https://github.com/rishabhx29/folioworth" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-        </nav>
-      </div>
-      <div class="footer-wordmark" aria-hidden="true">FolioWorth<span class="fw-dot">.</span></div>
-      <div class="footer-bottom">
-        <span>Playful estimate from public page signals. Not a real appraisal.</span>
-        <span>No cookies · No sign-up · Deterministic math</span>
+        <div class="footer-wordmark" aria-hidden="true">FolioWorth<span class="fw-period">.</span></div>
+        <p class="footer-fine">For fun, using public HTML from each homepage. Fixed rules, 24-hour cache, no sign-up.</p>
       </div>
     </footer>
 
-    <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="false"></div>
+    <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
     <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
-
     <script type="module" src="/app.js"></script>
   </body>
 </html>

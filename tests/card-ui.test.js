@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import { awardsFor } from "../functions/lib/awards.js";
 import {
   AWARD_CATALOG,
+  FINISHES,
   TIER_ORDER,
   breakdownSummary,
-  cursorLabels,
   escapeHtml,
+  guillocheParams,
   money,
-  renderCard,
+  normalizeFinish,
+  renderTag,
   safeHttpUrl,
   serialFor,
   shareTextFor,
@@ -27,23 +29,28 @@ test("safeHttpUrl blocks non-http protocols", () => {
   assert.equal(safeHttpUrl("https://example.com/"), "https://example.com/");
 });
 
-test("tierInfo covers all six published tiers", () => {
-  const codes = new Set();
+test("tierInfo covers all six published tiers in ascending order", () => {
+  assert.deepEqual(TIER_ORDER, ["Sketch", "Side project", "Hireable", "Studio", "Signature", "Canon"]);
   for (const tier of TIER_ORDER) {
     const info = tierInfo(tier);
-    assert.equal(info.code && Boolean(info.icon) && Boolean(info.line), true);
-    codes.add(info.code);
+    assert.ok(info.range && info.name);
   }
-  assert.equal(codes.size, 6);
 });
 
-test("serialFor and cursorLabels are deterministic", () => {
+test("serialFor and guillocheParams are deterministic per domain", () => {
   assert.equal(serialFor("rauno.me"), serialFor("rauno.me"));
   assert.match(serialFor("rauno.me"), /^FW-[A-Z0-9]{5}$/);
-  const labels = cursorLabels("rauno.me");
-  assert.equal(labels.length, 3);
-  assert.equal(labels[0], "you");
-  assert.equal(new Set(labels).size, 3);
+  assert.deepEqual(guillocheParams("rauno.me"), guillocheParams("rauno.me"));
+  assert.notDeepEqual(guillocheParams("rauno.me"), guillocheParams("leerob.com"));
+});
+
+test("normalizeFinish maps legacy finishes and unknown values safely", () => {
+  for (const f of FINISHES) assert.equal(normalizeFinish(f.id), f.id);
+  assert.equal(normalizeFinish("link"), "cadmium");
+  assert.equal(normalizeFinish("ink"), "graphite");
+  assert.equal(normalizeFinish("holo"), "alloy");
+  assert.equal(normalizeFinish("paper"), "porcelain");
+  assert.equal(normalizeFinish("bogus"), "cadmium");
 });
 
 test("every backend award is present in the UI catalog", () => {
@@ -72,9 +79,9 @@ test("breakdownSummary reconciles subtotal and delta to final worth", () => {
   assert.equal(summary.subtotal + summary.delta, summary.worth);
 });
 
-test("renderCard escapes untrusted host strings and never renders raw HTML injection", () => {
+test("renderTag escapes untrusted host strings and never renders raw HTML injection", () => {
   const hostile = 'evil.com"><script>alert(1)</script>';
-  const html = renderCard({
+  const html = renderTag({
     url: "https://evil.com",
     host: hostile,
     worth: 5000,
