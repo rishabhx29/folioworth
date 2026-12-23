@@ -165,11 +165,11 @@ Response time is not a line item.
 
 ### Tiers
 
-- Canon: `worth >= 120000`
-- Signature: `worth >= 85000`
-- Studio: `worth >= 55000`
-- Hireable: `worth >= 32000`
-- Side project: `worth >= 16000`
+- Canon: `worth >= 60000`
+- Signature: `worth >= 50000`
+- Studio: `worth >= 40000`
+- Hireable: `worth >= 28000`
+- Side project: `worth >= 14000`
 - Sketch: otherwise
 
 ### Awards

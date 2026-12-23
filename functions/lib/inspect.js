@@ -3,14 +3,16 @@ export function inspectHtml(html, finalUrl) {
   const description = metaContent(html, "description");
   const ogTitle = metaProperty(html, "og:title");
   const ogImage = metaProperty(html, "og:image");
-  const hasViewport = /<meta[^>]+name=["']viewport["']/i.test(html);
-  const hasCanonical = /<link[^>]+rel=["']canonical["']/i.test(html);
-  const hasFavicon = /<link[^>]+rel=["'][^"']*icon[^"']*["']/i.test(html);
-  const hasLang = /<html\b[^>]*\blang=["'][^"']+["']/i.test(html);
+  const hasViewport = Boolean(findMeta(html, "name", "viewport"));
+  const hasCanonical = /<link\b[^>]*rel\s*=\s*(?:"[^"]*canonical[^"]*"|'[^']*canonical[^']*'|canonical)/i.test(html);
+  const hasFavicon = /<link\b[^>]*rel\s*=\s*(?:"[^"]*icon[^"]*"|'[^']*icon[^']*'|[^\s>]*icon[^\s>]*)/i.test(html);
+  const hasLang = Boolean(attrValue(html.match(/<html\b[^>]*>/i)?.[0] || "", "lang"));
   const h1Count = (html.match(/<h1\b/gi) || []).length;
   const imgCount = (html.match(/<img\b/gi) || []).length;
-  const imgAltCount = (html.match(/<img\b[^>]*\balt=["'][^"']+["']/gi) || []).length;
-  const links = [...html.matchAll(/<a\b[^>]*href=["']([^"']+)["']/gi)].map((match) => match[1]);
+  const imgAltCount = [...html.matchAll(/<img\b[^>]*>/gi)].filter((match) => attrValue(match[0], "alt")).length;
+  const links = [...html.matchAll(/<a\b[^>]*>/gi)]
+    .map((match) => attrValue(match[0], "href"))
+    .filter(Boolean);
   const visible = html.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ");
   const embedded = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)]
     .map((match) => match[1])
@@ -39,23 +41,34 @@ export function inspectHtml(html, finalUrl) {
     hasLinkedin: links.some((href) => /linkedin\.com/i.test(href)),
     hasMail: /mailto:/i.test(html) || /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(text),
     customDomain: host.split(".").length === 2,
-    templateHost: /(wix\.com|squarespace|cargo\.site|carrd\.co|webflow\.io|github\.io|vercel\.app|netlify\.app)/i.test(
+    templateHost: /(wix\.com|wixsite\.com|squarespace|cargo\.site|carrd\.co|webflow\.io|github\.io|vercel\.app|netlify\.app)/i.test(
       `${host} ${html.slice(0, 4000)}`
     ),
-    htmlBytes: html.length,
+    htmlBytes: new TextEncoder().encode(html).length,
   };
 }
 
 function metaContent(html, name) {
-  const re = new RegExp(`<meta[^>]+name=["']${name}["'][^>]*content=["']([^"']*)["']`, "i");
-  const reFlip = new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*name=["']${name}["']`, "i");
-  return textContent(html.match(re)?.[1] || html.match(reFlip)?.[1] || "");
+  return textContent(findMeta(html, "name", name));
 }
 
 function metaProperty(html, property) {
-  const re = new RegExp(`<meta[^>]+property=["']${property}["'][^>]*content=["']([^"']*)["']`, "i");
-  const reFlip = new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*property=["']${property}["']`, "i");
-  return textContent(html.match(re)?.[1] || html.match(reFlip)?.[1] || "");
+  return textContent(findMeta(html, "property", property));
+}
+
+function findMeta(html, key, value) {
+  for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
+    if (attrValue(match[0], key).toLowerCase() === value.toLowerCase()) {
+      return attrValue(match[0], "content");
+    }
+  }
+  return "";
+}
+
+function attrValue(tag, name) {
+  const re = new RegExp(`${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i");
+  const match = tag.match(re);
+  return match ? match[1] ?? match[2] ?? match[3] ?? "" : "";
 }
 
 function textContent(value) {

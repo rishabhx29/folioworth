@@ -53,11 +53,11 @@ export function pricePage(metrics, { status, https }) {
 }
 
 export function tierFor(worth) {
-  if (worth >= 120000) return "Canon";
-  if (worth >= 85000) return "Signature";
-  if (worth >= 55000) return "Studio";
-  if (worth >= 32000) return "Hireable";
-  if (worth >= 16000) return "Side project";
+  if (worth >= 60000) return "Canon";
+  if (worth >= 50000) return "Signature";
+  if (worth >= 40000) return "Studio";
+  if (worth >= 28000) return "Hireable";
+  if (worth >= 14000) return "Side project";
   return "Sketch";
 }
 

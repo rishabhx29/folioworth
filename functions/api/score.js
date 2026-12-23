@@ -1,5 +1,5 @@
 import { appraiseUrl } from "../lib/appraise.js";
-import { rankForHost, writeBoardRow } from "../lib/board.js";
+import { ensureFeatured, rankForHost, writeBoardRow } from "../lib/board.js";
 
 export async function onRequest(context) {
   if (context.request.method === "OPTIONS") {
@@ -11,8 +11,9 @@ export async function onRequest(context) {
 
   try {
     const scored = await appraiseUrl(raw, context.env);
+    await ensureFeatured(context.env, appraiseUrl);
     const ranked = await writeBoardRow(context.env, scored);
-    scored.rank = rankForHost(ranked, scored.host);
+    scored.rank = scored.successful === false ? null : rankForHost(ranked, scored.host);
     return json(scored);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not score that URL.";

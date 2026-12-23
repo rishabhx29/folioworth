@@ -1,5 +1,5 @@
 import { appraiseUrl } from "../lib/appraise.js";
-import { rankForHost, readBoard, writeBoardRow } from "../lib/board.js";
+import { ensureFeatured, rankForHost, writeBoardRows } from "../lib/board.js";
 
 export async function onRequest(context) {
   const incoming = new URL(context.request.url);
@@ -9,8 +9,8 @@ export async function onRequest(context) {
   try {
     const left = await appraiseUrl(a, context.env);
     const right = await appraiseUrl(b, context.env);
-    await writeBoardRow(context.env, left);
-    const ranked = await writeBoardRow(context.env, right);
+    await ensureFeatured(context.env, appraiseUrl);
+    const ranked = await writeBoardRows(context.env, [left, right]);
     left.rank = rankForHost(ranked, left.host);
     right.rank = rankForHost(ranked, right.host);
 

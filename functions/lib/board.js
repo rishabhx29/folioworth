@@ -28,21 +28,33 @@ export async function readBoard(env) {
 }
 
 export async function writeBoardRow(env, row) {
-  const current = await readBoard(env);
-  const next = current.filter((item) => item.host !== row.host);
-  next.push({
-    host: row.host,
-    url: row.url,
-    worth: row.worth,
-    tier: row.tier,
-    awards: row.awards,
-  });
+  return writeBoardRows(env, [row]);
+}
 
-  if (env?.FOLIOWORTH) {
-    await env.FOLIOWORTH.put("board:v1", JSON.stringify(next));
-  } else {
-    memoryBoard.clear();
-    for (const item of next) memoryBoard.set(item.host, item);
+export async function writeBoardRows(env, rows) {
+  const current = await readBoard(env);
+  let next = [...current];
+  for (const row of rows) {
+    if (row.successful === false) continue;
+    next = next.filter((item) => item.host !== row.host);
+    next.push({
+      host: row.host,
+      url: row.url,
+      worth: row.worth,
+      tier: row.tier,
+      awards: row.awards,
+    });
+  }
+
+  try {
+    if (env?.FOLIOWORTH) {
+      await env.FOLIOWORTH.put("board:v1", JSON.stringify(next));
+    } else {
+      memoryBoard.clear();
+      for (const item of next) memoryBoard.set(item.host, item);
+    }
+  } catch {
+    // A failed board write must not block a score or battle.
   }
 
   return rankBoard(next);

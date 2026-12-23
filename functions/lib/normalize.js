@@ -3,6 +3,9 @@ export function normalizeUrl(raw) {
   if (!trimmed) throw new Error("Paste a portfolio URL.");
 
   let value = trimmed;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value) && !/^https?:\/\//i.test(value)) {
+    throw new Error("Use an http or https URL.");
+  }
   if (!/^https?:\/\//i.test(value)) value = `https://${value}`;
 
   let parsed;
@@ -24,8 +27,8 @@ export function normalizeUrl(raw) {
     throw new Error("That host cannot be scored.");
   }
 
-  if (parsed.pathname !== "/" && parsed.pathname.endsWith("/")) {
-    parsed.pathname = parsed.pathname.slice(0, -1);
+  if (parsed.pathname !== "/") {
+    parsed.pathname = parsed.pathname.replace(/\/+$/, "") || "/";
   }
 
   return parsed;
@@ -38,6 +41,7 @@ export function isBlockedHost(hostname) {
   if (!host) return true;
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return true;
   if (host === "0.0.0.0" || host === "::1" || host === "[::1]") return true;
+  if (isBlockedIpv6(host)) return true;
 
   const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (ipv4) {
@@ -51,5 +55,26 @@ export function isBlockedHost(hostname) {
     if (a === 100 && b >= 64 && b <= 127) return true;
   }
 
+  return false;
+}
+
+function isBlockedIpv6(host) {
+  const value = host.replace(/^\[|\]$/g, "");
+  if (!value.includes(":")) return false;
+  const lower = value.toLowerCase();
+  if (lower === "::1" || lower.startsWith("fe80:") || lower.startsWith("fc") || lower.startsWith("fd")) return true;
+  if (lower.startsWith("::ffff:")) {
+    const mapped = lower.slice(7);
+    if (mapped.includes(".")) return isBlockedHost(mapped);
+    const parts = mapped.split(":");
+    if (parts.length === 2) {
+      const hi = Number.parseInt(parts[0], 16);
+      const lo = Number.parseInt(parts[1], 16);
+      if (Number.isFinite(hi) && Number.isFinite(lo)) {
+        const ipv4 = `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
+        return isBlockedHost(ipv4);
+      }
+    }
+  }
   return false;
 }

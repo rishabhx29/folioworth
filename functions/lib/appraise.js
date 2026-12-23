@@ -24,9 +24,10 @@ export async function appraiseUrl(raw, env = {}) {
   const priced = pricePage(metrics, { status: page.status, https: page.https });
   const awards = awardsFor(metrics);
   const percent = Math.max(0.1, Math.round((priced.worth / BENCHMARK.worth) * 1000) / 10);
+  const successful = isSuccessfulStatus(page.status);
 
   const result = {
-    url: page.finalUrl.toString(),
+    url: target.toString(),
     host,
     worth: priced.worth,
     tier: priced.tier,
@@ -41,10 +42,15 @@ export async function appraiseUrl(raw, env = {}) {
     rank: null,
     cachedAt: Date.now(),
     disclaimer: "Playful estimate from public page signals. Not a real appraisal.",
+    successful,
   };
 
-  await writeCache(env, cacheKey, result);
+  if (successful) await writeCache(env, cacheKey, result);
   return result;
+}
+
+export function isSuccessfulStatus(status) {
+  return status >= 200 && status < 400;
 }
 
 async function readCache(env, key) {
@@ -62,5 +68,9 @@ async function readCache(env, key) {
 
 async function writeCache(env, key, value) {
   if (!env?.FOLIOWORTH) return;
-  await env.FOLIOWORTH.put(key, JSON.stringify(value), { expirationTtl: 60 * 60 * 24 });
+  try {
+    await env.FOLIOWORTH.put(key, JSON.stringify(value), { expirationTtl: 60 * 60 * 24 });
+  } catch {
+    // A failed cache write must not block a score.
+  }
 }

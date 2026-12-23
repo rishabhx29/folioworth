@@ -18,7 +18,7 @@ export function renderCard(data, { stamp = true } = {}) {
       <p class="worth-label">Catalogued worth</p>
       <p class="worth" data-worth="${data.worth}">${money(data.worth)}</p>
       <p class="compare">
-        Rank ${data.rank ?? "—"} · ${data.compare.percent}% of ${escapeHtml(data.compare.name)}
+        Rank ${data.rank ?? "unlisted"}. ${data.compare.percent}% of ${escapeHtml(data.compare.name)}
       </p>
       <ul class="awards">${awards || "<li>No awards on this lot</li>"}</ul>
       <ul class="breakdown">${breakdown}</ul>
