@@ -2,5 +2,9 @@ name = "folioworth"
 pages_build_output_dir = "./public"
 compatibility_date = "2026-12-23"
 
-# Bind a KV namespace in the Pages dashboard as FOLIOWORTH.
-# Without it, scores still work and the board stays in memory for that isolate.
+# Pages uses this file as the source of truth for bindings.
+# Bound in both production and preview (top-level applies to both).
+[[kv_namespaces]]
+binding = "FOLIOWORTH"
+id = "9e134221aac24bf6aa89b79184feb7ee"
+preview_id = "9e134221aac24bf6aa89b79184feb7ee"

@@ -22,7 +22,7 @@ npm run dev
 
 ## KV
 
-The leaderboard and the 24-hour score cache use a Cloudflare KV namespace (`folioworth-kv`) bound to the Pages project as `FOLIOWORTH` (production and preview `deployment_configs`).
+The leaderboard and the 24-hour score cache use a Cloudflare KV namespace (`folioworth-kv`) bound to the Pages project as `FOLIOWORTH` via `[[kv_namespaces]]` in `wrangler.toml` (Pages treats `wrangler.toml` with `pages_build_output_dir` as the source of truth and ignores dashboard/API KV bindings). `GET /api/health` reports `kvBound` and tests a KV round-trip.
 
 - Board entries are stored one key per host (`board:entry:v2:<host>`) with compact metadata, so concurrent scores upsert atomically instead of overwriting a shared list.
 - `/api/leaderboard?limit=1000&offset=0` returns ranked rows (`worth` desc, `host` asc for ties), `total`, `limit`, `offset`, and serves from a short-lived cached snapshot (`board:snapshot:v2`, refreshed from `list()` every ~8s).
