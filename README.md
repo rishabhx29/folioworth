@@ -2,7 +2,7 @@
 
 Paste a portfolio URL and get a playful price for the site.
 
-Live target: [https://folioworth.pages.dev](https://folioworth.pages.dev)
+Live: [https://folioworth.pages.dev](https://folioworth.pages.dev)
 
 ## Local
 
