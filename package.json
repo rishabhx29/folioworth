@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler pages dev public --compatibility-date=2026-12-23",
-    "deploy": "wrangler pages deploy public --project-name folioworth"
+    "deploy": "wrangler pages deploy public --project-name folioworth",
+    "test": "node --test tests/*.test.js"
   },
   "devDependencies": {
     "wrangler": "^4.177.0"
