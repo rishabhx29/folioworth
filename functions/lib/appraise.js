@@ -55,9 +55,9 @@ export function isSuccessfulStatus(status) {
 
 async function readCache(env, key) {
   if (!env?.FOLIOWORTH) return null;
-  const raw = await env.FOLIOWORTH.get(key);
-  if (!raw) return null;
   try {
+    const raw = await env.FOLIOWORTH.get(key);
+    if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed?.cachedAt || Date.now() - parsed.cachedAt > CACHE_TTL_MS) return null;
     return parsed;

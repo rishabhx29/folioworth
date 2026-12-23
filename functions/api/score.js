@@ -11,9 +11,14 @@ export async function onRequest(context) {
 
   try {
     const scored = await appraiseUrl(raw, context.env);
-    await ensureFeatured(context.env, appraiseUrl);
     const ranked = await writeBoardRow(context.env, scored);
     scored.rank = scored.successful === false ? null : rankForHost(ranked, scored.host);
+
+    // Seed starter portfolios in the background once, never blocking the score.
+    if (context.waitUntil) {
+      context.waitUntil(ensureFeatured(context.env, appraiseUrl).catch(() => {}));
+    }
+
     return json(scored);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not score that URL.";

@@ -7,12 +7,17 @@ export async function onRequest(context) {
   const b = incoming.searchParams.get("b") || "";
 
   try {
-    const left = await appraiseUrl(a, context.env);
-    const right = await appraiseUrl(b, context.env);
-    await ensureFeatured(context.env, appraiseUrl);
+    const [left, right] = await Promise.all([
+      appraiseUrl(a, context.env),
+      appraiseUrl(b, context.env),
+    ]);
     const ranked = await writeBoardRows(context.env, [left, right]);
-    left.rank = rankForHost(ranked, left.host);
-    right.rank = rankForHost(ranked, right.host);
+    left.rank = left.successful === false ? null : rankForHost(ranked, left.host);
+    right.rank = right.successful === false ? null : rankForHost(ranked, right.host);
+
+    if (context.waitUntil) {
+      context.waitUntil(ensureFeatured(context.env, appraiseUrl).catch(() => {}));
+    }
 
     let winner = "draw";
     if (left.worth > right.worth) winner = "a";

@@ -550,7 +550,7 @@ async function appraise(rawValue, { push = true, scroll = true, instantScroll = 
     syncSoloUrl(data.url || value, push);
 
     if (data.worth >= BENCHMARK_WORTH) burstConfetti();
-    loadBoard({ silent: true }).then(() => {
+    loadBoard({ silent: true, force: true }).then(() => {
       const row = state.boardRows.find((r) => r.host === data.host);
       if (row && state.latest === data && card && row.rank) {
         let rankEl = card.querySelector(".tag-rank");
@@ -637,7 +637,7 @@ async function runBattle(rawA, rawB, { push = true, scroll = true, instantScroll
     if (scroll) scrollToResult(instantScroll);
     syncBattleUrl(data.a?.url || a, data.b?.url || b, push);
     if (data.winner !== "draw") burstConfetti();
-    loadBoard({ silent: true });
+    loadBoard({ silent: true, force: true });
   } catch (error) {
     if (error?.name === "AbortError" || seq !== state.requestSeq) return;
     endScan();
@@ -929,8 +929,9 @@ function renderBoardRows(rows) {
     .join("");
 
   if (els.boardMore) {
+    const labelCount = state.boardTotal > rows.length ? rows.length : state.boardTotal || rows.length;
     els.boardMore.hidden = rows.length <= 10;
-    els.boardMore.textContent = state.boardExpanded ? "Show top 10" : `Show full leaderboard (${rows.length})`;
+    els.boardMore.textContent = state.boardExpanded ? "Show top 10" : `Show full leaderboard (${labelCount})`;
   }
 }
 
@@ -941,7 +942,7 @@ async function loadBoard({ silent = false, force = false } = {}) {
     els.boardStatus.textContent = "";
   }
   try {
-    const res = await fetch("/api/leaderboard");
+    const res = await fetch("/api/leaderboard?limit=1000");
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.error) throw new Error(data.error || "Could not load the board.");
     const rows = Array.isArray(data.rows) ? data.rows : [];

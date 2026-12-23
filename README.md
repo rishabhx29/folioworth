@@ -22,6 +22,11 @@ npm run dev
 
 ## KV
 
-Create a KV namespace and bind it to the Pages project as `FOLIOWORTH`. That stores the 24-hour score cache and the leaderboard. Without the binding, scores still work and the board stays in memory for that isolate.
+The leaderboard and the 24-hour score cache use a Cloudflare KV namespace (`folioworth-kv`) bound to the Pages project as `FOLIOWORTH` (production and preview `deployment_configs`).
+
+- Board entries are stored one key per host (`board:entry:v2:<host>`) with compact metadata, so concurrent scores upsert atomically instead of overwriting a shared list.
+- `/api/leaderboard?limit=1000&offset=0` returns ranked rows (`worth` desc, `host` asc for ties), `total`, `limit`, `offset`, and serves from a short-lived cached snapshot (`board:snapshot:v2`, refreshed from `list()` every ~8s).
+- Featured portfolios (`brittanychiang.com`, `leerob.com`, `rauno.me`, `paco.me`) are scored once during seeding (or migrated from legacy `board:v1`), never re-scraped on every request. Failed (`>= 400`) page statuses are excluded from the board.
+- `npm run dev` binds a local persistent KV namespace (`--kv FOLIOWORTH`, stored in `.wrangler/state`). Without any KV binding, scores still work and the board falls back to isolate memory.
 
 Pages Functions live in `functions/`. No environment variables are required.
