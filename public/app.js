@@ -5,6 +5,7 @@ import {
   BENCHMARK_WORTH,
   FINISHES,
   avatarHtml,
+  drawGuilloche,
   escapeHtml,
   money,
   normalizeFinish,
@@ -115,6 +116,7 @@ function applyTheme(theme) {
   else delete document.documentElement.dataset.theme;
   requestAnimationFrame(() => requestAnimationFrame(() => style.remove()));
   els.themeToggle?.setAttribute("aria-label", next === "dark" ? "Switch to light theme" : "Switch to dark theme");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", next === "dark" ? "#0C0C0B" : "#F4F2EC");
   try {
     localStorage.setItem("fw-theme", next);
   } catch {}
@@ -149,10 +151,10 @@ function setFinish(id, { persist = true } = {}) {
 function finishSwatchesHtml() {
   return `
     <div class="material-group" role="group" aria-label="Card finish">
-      <span class="material-label">${escapeHtml(FINISHES.find((f) => f.id === state.finish)?.label || "Cadmium")}</span>
       <span class="finish-dots">
         ${FINISHES.map((f) => `<button type="button" class="swatch swatch-${f.id}${f.id === state.finish ? " is-active" : ""}" data-finish="${f.id}" aria-label="${f.label} finish" aria-pressed="${f.id === state.finish}"></button>`).join("")}
       </span>
+      <span class="material-label">${escapeHtml(FINISHES.find((f) => f.id === state.finish)?.label || "Cadmium")}</span>
     </div>
   `;
 }
@@ -418,14 +420,24 @@ function beginScanCard(hostLabel) {
   els.resultSection.hidden = false;
   els.resultContent.innerHTML = `
     <div class="result-topbar">
-      <button type="button" class="text-btn" data-action="cancel-scan">← Back to search</button>
+      <button type="button" class="text-btn" data-action="cancel-scan">${icon("arrowLeft")} New search</button>
+      <span class="topbar-note">Fetching &amp; reading HTML</span>
     </div>
-    <div class="result-tag-wrap" id="scan-stage">
-      ${renderTag({ host: hostLabel, worth: 0, tier: "Studio", compare: { percent: 0 } }, state.finish, { className: "is-scanning" })}
-    </div>
-    <div class="scan-status">
-      <span class="scan-pill"><span class="scan-dot" aria-hidden="true"></span><span id="scan-step-text">${SCAN_STEPS[0]}</span></span>
-      <span id="scan-elapsed"></span>
+    <div class="result-layout">
+      <div class="result-tag-col">
+        <div class="result-tag-wrap" id="scan-stage">
+          ${renderTag({ host: hostLabel, worth: 0, tier: "Studio", compare: { percent: 0 } }, state.finish, { className: "is-scanning" })}
+        </div>
+      </div>
+      <aside class="result-panel">
+        <p class="panel-kicker">Appraising</p>
+        <p class="scan-headline">Putting the page on the scale…</p>
+        <p class="scan-note">Reading titles, links, and words from the raw HTML. Fixed weights, no AI judge.</p>
+        <div class="scan-status">
+          <span class="scan-pill"><span class="scan-dot" aria-hidden="true"></span><span id="scan-step-text">${SCAN_STEPS[0]}</span></span>
+          <span id="scan-elapsed"></span>
+        </div>
+      </aside>
     </div>
   `;
   const stage = document.getElementById("scan-stage");
@@ -466,9 +478,10 @@ function beginScanBattle() {
   els.resultSection.hidden = false;
   els.resultContent.innerHTML = `
     <div class="result-topbar">
-      <button type="button" class="text-btn" data-action="cancel-scan">← Back to search</button>
+      <button type="button" class="text-btn" data-action="cancel-scan">${icon("arrowLeft")} New battle</button>
+      <span class="topbar-note">Solo rules, side by side</span>
     </div>
-    <div class="battle-tags">
+    <div class="battle-scan-grid">
       <div class="tag-card is-scanning finish-${state.finish}" style="aspect-ratio:1.905"><div class="tag-inner"></div><div class="tag-scanline"></div></div>
       <div class="tag-card is-scanning finish-${state.finish}" style="aspect-ratio:1.905"><div class="tag-inner"></div><div class="tag-scanline"></div></div>
     </div>
@@ -560,6 +573,9 @@ async function appraise(rawValue, { push = true, scroll = true, instantScroll = 
           card.querySelector(".tag-head")?.appendChild(rankEl);
         }
         rankEl.textContent = `#${row.rank}`;
+        data.rank = row.rank;
+        const rankStat = document.getElementById("result-rank");
+        if (rankStat) rankStat.textContent = `#${row.rank}`;
       }
     }).catch(() => {});
   } catch (error) {
@@ -667,34 +683,59 @@ function cancelActiveScan() {
 
 function renderResultHtml(data) {
   const url = safeHttpUrl(data.url || `https://${data.host}`);
+  const percent = percentOfBenchmark(data.worth, data);
   return `
     <div class="result-topbar">
-      <button type="button" class="text-btn" data-action="new-search">← New search</button>
+      <button type="button" class="text-btn" data-action="new-search">${icon("arrowLeft")} New search</button>
       <a class="text-btn" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Open site ${icon("arrowUpRight")}</a>
     </div>
 
-    <div class="result-tag-wrap">
-      ${renderTag(data, state.finish)}
-    </div>
-
-    <div class="result-actions">
-      <button type="button" class="btn btn-accent" data-action="share-x">Share on X ${icon("arrowUpRight")}</button>
-      <button type="button" class="btn btn-outline" data-action="save-png">${icon("download")} Download tag</button>
-      <button type="button" class="btn btn-outline" data-action="copy-image">${icon("copy")} Copy image</button>
-      <button type="button" class="btn btn-outline" data-action="copy-link">${icon("link")} Copy link</button>
-      <button type="button" class="btn btn-outline" data-action="go-rank">${icon("trophy")} ${data.rank ? `Rank #${data.rank}` : "Rank"}</button>
-    </div>
-
-    <div class="result-subrow">
-      ${finishSwatchesHtml()}
-      <div class="result-sub-actions">
-        <button type="button" class="text-btn" data-action="challenge">${icon("swords")} Challenge a friend</button>
-        <button type="button" class="text-btn" data-action="compare-with">Compare with someone →</button>
+    <div class="result-layout">
+      <div class="result-tag-col">
+        <div class="result-tag-wrap">
+          ${renderTag(data, state.finish)}
+        </div>
+        <div class="result-under">
+          ${finishSwatchesHtml()}
+          <span class="result-under-note">Tap a finish to re-skin the card</span>
+        </div>
       </div>
+
+      <aside class="result-panel" aria-label="Appraisal summary">
+        <p class="panel-kicker">Appraisal summary</p>
+        <div class="result-stats">
+          <button type="button" class="rstat rstat-btn" data-action="go-rank" aria-label="See this portfolio on the leaderboard">
+            <span class="rstat-k">Board rank</span>
+            <span class="rstat-v" id="result-rank">${data.rank ? `#${data.rank}` : "—"}</span>
+            <span class="rstat-note">See where it lands →</span>
+          </button>
+          <div class="rstat">
+            <span class="rstat-k">vs. benchmark</span>
+            <span class="rstat-v">${percent}%</span>
+            <span class="rstat-note">${money(BENCHMARK_WORTH)} · ${escapeHtml(BENCHMARK_NAME)}</span>
+          </div>
+        </div>
+
+        <div class="result-share">
+          <button type="button" class="btn btn-accent share-primary" data-action="share-x">Share on X ${icon("arrowUpRight")}</button>
+          <div class="share-grid">
+            <button type="button" class="btn btn-outline" data-action="save-png">${icon("download")} Download tag</button>
+            <button type="button" class="btn btn-outline" data-action="copy-image">${icon("copy")} Copy image</button>
+            <button type="button" class="btn btn-outline" data-action="copy-link">${icon("link")} Copy link</button>
+          </div>
+        </div>
+
+        <div class="result-secondary">
+          <button type="button" class="text-btn" data-action="challenge">${icon("swords")} Challenge a friend</button>
+          <button type="button" class="text-btn" data-action="compare-with">Compare with someone →</button>
+        </div>
+      </aside>
     </div>
 
-    ${renderBreakdown(data)}
-    ${renderBadges(data.awards || [])}
+    <div class="result-details">
+      ${renderBreakdown(data)}
+      ${renderBadges(data.awards || [])}
+    </div>
 
     <div class="try-again-block">
       <h3>Try another portfolio</h3>
@@ -711,39 +752,44 @@ function renderBattleHtml(battle) {
   const a = battle.a || {};
   const b = battle.b || {};
   const winnerSide = battle.winner;
-  let title = "It’s a dead heat.";
+  let titleHtml = `It’s a <em class="serif">dead heat.</em>`;
   let sub = `Both portfolios land on ${money(a.worth || 0)}.`;
   if (winnerSide === "a" || winnerSide === "b") {
     const w = winnerSide === "a" ? a : b;
     const l = winnerSide === "a" ? b : a;
-    title = `${w.host} takes it.`;
+    titleHtml = `<em class="serif">${escapeHtml(w.host || "Winner")}</em> takes it.`;
     sub = `${money(w.worth)} against ${money(l.worth)} — a margin of ${money(battle.gap || Math.abs(w.worth - l.worth))}.`;
   }
-  const side = (item, key, label) => `
-    <div class="battle-side ${winnerSide === key ? "is-winner" : ""}">
-      <div class="battle-side-head">
-        <strong>${escapeHtml(item.host || label)}</strong>
-        <span class="battle-flag">${winnerSide === "draw" ? label : winnerSide === key ? "Winner" : "Runner-up"}</span>
+  const side = (item, key) => {
+    const isWinner = winnerSide === key;
+    const flag = winnerSide === "draw" ? "Draw" : isWinner ? "Winner" : "Runner-up";
+    return `
+      <div class="battle-side ${isWinner ? "is-winner" : ""}">
+        <div class="battle-side-head">
+          <strong>${escapeHtml(item.host || key.toUpperCase())}</strong>
+          <span class="battle-flag">${flag}</span>
+        </div>
+        ${renderTag(item, state.finish)}
+        ${renderBreakdown(item)}
       </div>
-      ${renderTag(item, state.finish)}
-      ${renderBreakdown(item)}
-    </div>
-  `;
+    `;
+  };
 
   return `
     <div class="result-topbar">
-      <button type="button" class="text-btn" data-action="new-search">← New battle</button>
-      <span class="text-btn" style="cursor:default">Solo rules, side by side</span>
+      <button type="button" class="text-btn" data-action="new-search">${icon("arrowLeft")} New battle</button>
+      <span class="topbar-note">Solo rules, side by side</span>
     </div>
     <div class="battle-verdict">
-      <h2>${escapeHtml(title)}</h2>
+      <p class="panel-kicker">Battle result</p>
+      <h2>${titleHtml}</h2>
       <p>${escapeHtml(sub)}</p>
     </div>
     <div class="battle-tags">
-      ${side(a, "a", "Contender A")}
-      ${side(b, "b", "Contender B")}
+      ${side(a, "a")}
+      ${side(b, "b")}
     </div>
-    <div class="result-actions" style="justify-content:center;margin-top:32px">
+    <div class="result-actions battle-actions">
       <button type="button" class="btn btn-accent" data-action="battle-share-x">Share on X ${icon("arrowUpRight")}</button>
       <button type="button" class="btn btn-outline" data-action="battle-save-png">${icon("download")} Save battle image</button>
       <button type="button" class="btn btn-outline" data-action="battle-copy-link">${icon("link")} Copy link</button>
@@ -886,25 +932,35 @@ function renderPodium(rows) {
     els.podium.innerHTML = `<p class="board-status" style="grid-column:1/-1;padding:28px 0">No sites ranked yet. Value a portfolio above to take #1.</p>`;
     return;
   }
-  const first = rows[0];
-  const second = rows[1];
-  const third = rows[2];
   const item = (row, place) => {
     if (!row) return `<div class="podium-item"></div>`;
-    const plinthCls = place === 1 ? "plinth-1" : place === 2 ? "plinth-2" : "plinth-3";
+    const percent = percentOfBenchmark(row.worth, row);
+    const tier = tierInfo(row.tier).name;
+    const crown = place === 1
+      ? `<svg class="podium-crown" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 4.5 4L12 5l4.5 6L21 7l-2 11H5L3 7Z" fill="#111110" stroke="#111110" stroke-width="1.4" stroke-linejoin="round"/></svg>`
+      : "";
     return `
-      <div class="podium-item podium-${place}">
-        <button type="button" class="podium-top" data-appraise-url="${escapeHtml(boardRowUrl(row))}" aria-label="Value ${escapeHtml(row.host)}, ranked ${place}">
-          ${place === 1 ? `<svg class="podium-crown" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 4.5 4L12 5l4.5 6L21 7l-2 11H5L3 7Z" fill="#FFD400" stroke="#111111" stroke-width="1.6" stroke-linejoin="round"/></svg>` : ""}
-          ${avatarHtml(row.host, "podium-ava")}
-          <span class="podium-host">${escapeHtml(row.host)}</span>
+      <div class="podium-item podium-${place}" data-rank="${row.rank ?? place}">
+        <button type="button" class="podium-card" data-appraise-url="${escapeHtml(boardRowUrl(row))}" aria-label="Value ${escapeHtml(row.host)}, ranked ${place}">
+          <span class="podium-topline">
+            <span class="podium-rank">${String(place).padStart(2, "0")}</span>
+            ${crown}
+            <svg class="podium-go ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+          </span>
           <span class="podium-worth">${money(row.worth)}</span>
+          <span class="podium-site">
+            ${avatarHtml(row.host, "podium-ava")}
+            <span class="podium-id">
+              <span class="podium-host" title="${escapeHtml(row.host)}">${escapeHtml(row.host)}</span>
+              <span class="podium-tier">${escapeHtml(tier)}</span>
+            </span>
+          </span>
+          <span class="podium-bench">${percent}% of benchmark</span>
         </button>
-        <div class="plinth ${plinthCls}" aria-hidden="true">${place}</div>
       </div>
     `;
   };
-  els.podium.innerHTML = item(second, 2) + item(first, 1) + item(third, 3);
+  els.podium.innerHTML = item(rows[0], 1) + item(rows[1], 2) + item(rows[2], 3);
 }
 
 function renderBoardRows(rows) {
@@ -914,7 +970,7 @@ function renderBoardRows(rows) {
   els.boardList.innerHTML = visible
     .map((row) => `
       <li class="board-row" data-rank="${row.rank}" data-host="${escapeHtml(row.host)}">
-        <span class="b-rank">#${row.rank}</span>
+        <span class="b-rank">${String(row.rank).padStart(2, "0")}</span>
         <div class="b-site">
           ${avatarHtml(row.host, "b-ava")}
           <button type="button" class="b-host-link" data-appraise-url="${escapeHtml(boardRowUrl(row))}">${escapeHtml(row.host)}</button>
@@ -966,10 +1022,10 @@ async function loadBoard({ silent = false, force = false } = {}) {
 
     const top = rows[0];
     if (top && top.worth > BENCHMARK_WORTH) {
-      els.closingTitle.textContent = `Think you can beat ${money(top.worth)}?`;
+      els.closingTitle.innerHTML = `Think you can beat <em class="serif">${money(top.worth)}?</em>`;
       els.closingSub.textContent = `That's ${top.host}, currently #1 on FolioWorth. Put your portfolio on the scale and find out where it lands.`;
     } else {
-      els.closingTitle.textContent = "Think you can beat $41,925?";
+      els.closingTitle.innerHTML = `Think you can beat <em class="serif">${money(BENCHMARK_WORTH)}?</em>`;
       els.closingSub.textContent = `Brittany Chiang’s portfolio sets the pace. Put yours on the scale and find out where it lands.`;
     }
 
@@ -991,16 +1047,11 @@ function goToRank(rank) {
   document.getElementById("leaderboard")?.scrollIntoView({ behavior: reduceMotionQuery.matches ? "auto" : "smooth", block: "start" });
   setTimeout(() => {
     const target = rank <= 3
-      ? els.podium.querySelector(".podium-top")
+      ? els.podium.querySelector(`.podium-item[data-rank="${rank}"] .podium-card`)
       : els.boardList.querySelector(`.board-row[data-rank="${rank}"]`);
-    if (target) {
-      target.classList.add("is-highlighted");
-      if (target.classList.contains("podium-top")) target.style.background = "rgba(255,212,0,0.28)";
-      setTimeout(() => {
-        target.classList.remove("is-highlighted");
-        target.style.background = "";
-      }, 2600);
-    }
+    if (!target) return;
+    target.classList.add("is-highlighted");
+    setTimeout(() => target.classList.remove("is-highlighted"), 2600);
   }, reduceMotionQuery.matches ? 50 : 520);
 }
 
@@ -1039,6 +1090,36 @@ function handleLocation({ initial = false } = {}) {
 
 /* ---------------- Init ---------------- */
 
+function initReveal() {
+  const targets = Array.from(document.querySelectorAll("[data-reveal]"));
+  if (!targets.length) return;
+  if (reduceMotionQuery.matches || !("IntersectionObserver" in window)) {
+    targets.forEach((el) => el.classList.add("is-revealed"));
+    return;
+  }
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add("is-revealed");
+        io.unobserve(entry.target);
+      }
+    },
+    { rootMargin: "0px 0px -4% 0px", threshold: 0.04 }
+  );
+  targets.forEach((el) => io.observe(el));
+}
+
+function paintClosingEngrave() {
+  const canvas = document.getElementById("closing-engrave");
+  if (!canvas || typeof canvas.getContext !== "function") return;
+  const size = 640;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.clearRect(0, 0, size, size);
+  drawGuilloche(ctx, "folioworth-index", size / 2, size / 2, size * 0.455, "rgba(17, 17, 17, 0.2)", size * 0.0032);
+}
+
 function init() {
   let initialFinish = document.documentElement.dataset.initialFinish || "cadmium";
   try {
@@ -1048,6 +1129,8 @@ function init() {
   applyFinishClass(els.heroMount.querySelector(".tag-card") || document.createElement("div"), state.finish);
   setFinish(state.finish, { persist: false });
   paintEngravings(document, state.finish);
+  paintClosingEngrave();
+  initReveal();
   bindTiltCards(document);
 
   try {
@@ -1198,7 +1281,12 @@ function init() {
     true
   );
 
-  window.addEventListener("popstate", () => handleLocation({ initial: false }));
+  window.addEventListener("popstate", () => {
+    // In-page anchor jumps (#leaderboard, #formula, skip link) fire popstate too.
+    // Let the browser handle them; only restore app state on real query changes.
+    if (location.hash) return;
+    handleLocation({ initial: false });
+  });
 
   loadBoard({ silent: true });
   handleLocation({ initial: true });
