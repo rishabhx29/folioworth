@@ -400,20 +400,14 @@ export function renderTag(data, finishId = "cadmium", options = {}) {
 export function renderBreakdown(data) {
   const summary = breakdownSummary(data);
   const penalty = penaltyExplanation(data, summary);
-  const maxAbs = Math.max(1, ...summary.items.map((row) => Math.abs(row.amount)));
   const rows = summary.items
     .map((row) => {
       const hint = breakdownMeta(row.label, row.amount);
       const cls = row.amount < 0 ? "is-negative" : "";
-      const width = Math.max(4, Math.round((Math.abs(row.amount) / maxAbs) * 100));
-      const fillCls = row.amount < 0 ? "is-neg" : row.amount >= maxAbs * 0.2 ? "is-accent" : "";
       return `
         <li class="bd-row ${cls}">
           <div class="bd-label"><strong>${escapeHtml(row.label)}</strong><span>${escapeHtml(hint)}</span></div>
-          <div class="bd-row-right">
-            <span class="bd-amt">${row.amount < 0 ? `−${money(Math.abs(row.amount))}` : money(row.amount)}</span>
-            <span class="bd-meter" aria-hidden="true"><span class="bd-meter-fill ${fillCls}" style="width:${width}%"></span></span>
-          </div>
+          <span class="bd-amt">${row.amount < 0 ? `−${money(Math.abs(row.amount))}` : money(row.amount)}</span>
         </li>`;
     })
     .join("");
@@ -421,7 +415,7 @@ export function renderBreakdown(data) {
   const penaltyHtml = summary.delta !== 0
     ? `<li class="bd-row bd-penalty">
         <div class="bd-label"><strong>${escapeHtml(penalty.label)}</strong><span>${escapeHtml(penalty.detail)}</span></div>
-        <div class="bd-row-right"><span class="bd-amt">${summary.delta < 0 ? `−${money(Math.abs(summary.delta))}` : `+${money(summary.delta)}`}</span></div>
+        <span class="bd-amt">${summary.delta < 0 ? `−${money(Math.abs(summary.delta))}` : `+${money(summary.delta)}`}</span>
       </li>`
     : "";
 

@@ -8,7 +8,7 @@ import {
   tierInfo,
 } from "./card.js";
 
-const FONT = '"Instrument Sans", "Helvetica Neue", Arial, sans-serif';
+const FONT = '"DM Sans", "Helvetica Neue", Arial, sans-serif';
 const MONO = '"JetBrains Mono", "Consolas", monospace';
 
 function rr(ctx, x, y, w, h, r) {
